@@ -2026,7 +2026,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   }
   // נועה 22.11: "תצוגה מקדימה אמיתית של הטופס" – מערכת הניהול (חלון הקישור האישי) שולחת את נתוני הקישור, והטופס מוצג בדיוק כמו להורה (preview=1 – שום דבר לא נשמר)
   if (EXPLICIT_PREVIEW && /[?&]plpv=1(&|$)/.test(location.search)) {
-    window.addEventListener("message", function(ev){ if (ev.source !== window.parent || !ev.data || ev.data.type !== "telemPL") return; regLinkApply(ev.data.d); });
+    window.addEventListener("message", function(ev){ if (ev.source !== window.parent || (ev.origin !== location.origin && ev.origin !== "https://telem-admin.pages.dev") || !ev.data || ev.data.type !== "telemPL") return; regLinkApply(ev.data.d); });   // כל-28 H-12: רק ממערכת הניהול
     try { window.parent.postMessage({ type: "telemPLready" }, "*"); } catch(x) {}
   }
   function regLinkApply(d){
