@@ -1,6 +1,7 @@
 /* slots-grid.js – טבלת המועדים (ימים × שעות × מוקדים) – מקור אחד לטופס השיבוץ ולטופס ההרשמה (מנ-635, נועה 7.12: "שיראה בדיוק בדיוק כמו טופס השיבוץ").
    הנתונים והעיצוב הועתקו מ-shibutz.html כמו שהם. שינוי בטבלה – רק כאן (shibutz.html קורא את CITY_SCHEDULE מכאן).
-   TELEM_SLOTS.mount(el, city, { max, title, empty, maxText, onChange }) – בונה את הטבלה + מסגרת "שנבחרו"; מחזיר { picked(), clear() } או null אם לעיר אין טבלה. */
+   TELEM_SLOTS.mount(el, cityOrCfg, { max, title, empty, maxText, onChange }) – בונה את הטבלה + מסגרת "שנבחרו"; מחזיר { picked(), clear() } או null אם אין טבלה.
+   TELEM_SLOTS.fromGroups(rows) – טבלה מהקבוצות שבמערכת (reg_groups_grid: id, day, start, end, label, location, open) – לטופס ההרשמה (נועה 7.12). */
 (function(){
   "use strict";
   var CITY_SCHEDULE = {
@@ -48,6 +49,8 @@
     ".tslots{ --maroon:#5A1216; --maroon-light:#8B1E23; --gold:#D9A441; --gold-deep:#C9A45C; --grey:#8C8C8C; --paper:#FFFFFF; --ink:#2B2320; --ink-soft:#6B5F55; --border:#E5DDD3; color-scheme:light; }",
     ".tslots .th-time{ background:var(--maroon); } .tslots .th-a,.tslots .th-h{ background:var(--gold); } .tslots .th-b,.tslots .th-d{ background:var(--grey); } .tslots .th-g{ background:var(--maroon-light); }",
     ".tslots .g-gv{ background:#FBEBD2; color:#8A5A00; } .tslots .g-bo{ background:#E8E8E8; color:#4A4A4A; } .tslots .g-br{ background:#F3D9DA; color:var(--maroon); }",
+    ".tslots .g-c4{ background:#E3EEDD; color:#3F6B2F; } .tslots .g-c5{ background:#E1ECF4; color:#2E5A7A; } .tslots .g-c6{ background:#EEE3F1; color:#6A3F7A; }",
+    ".tslots td.empty-td{ background:transparent; }",
     ".tslots .slots-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }",
     ".tslots table.slots{ width:100%; min-width:900px; border-collapse:separate; border-spacing:4px; }",
     ".tslots table.slots thead th{ font-family:'Heebo',sans-serif; font-weight:800; font-size:15px; color:#fff; padding:12px 4px; border-radius:12px; text-align:center; white-space:nowrap; }",
@@ -85,13 +88,32 @@
   document.addEventListener("touchstart", hideTip, { passive: true });
   function el(t, c, x){ var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
 
+  // טבלה מהקבוצות במערכת: שורה לכל שעה, עמודה לכל מוקד ביום (כמה שצריך), צבע קבוע לכל מוקד בעיר, קבוצה סגורה = תא דהוי
+  var LOC_CLS = ["g-br", "g-bo", "g-gv", "g-c4", "g-c5", "g-c6"];
+  function fromGroups(rows){
+    rows = (rows || []).filter(function(r){ return r && DAYS.indexOf(r.day) > -1 && /^\d{2}:\d{2}$/.test(String(r.start || "")) && r.location; });
+    if (!rows.length) return null;
+    var locs = []; rows.forEach(function(r){ if (locs.indexOf(r.location) < 0) locs.push(r.location); }); locs.sort();
+    var keys = [], lab = {};
+    rows.forEach(function(r){ var k = r.start + "|" + (r.end || ""); if (keys.indexOf(k) < 0){ keys.push(k); lab[k] = r.label || (r.start + (r.end ? "-" + r.end : "")); } });
+    keys.sort();
+    var grid = keys.map(function(k){ return DAYS.map(function(d){
+      return rows.filter(function(r){ return r.day === d && r.start + "|" + (r.end || "") === k; })
+        .sort(function(a, b){ return a.location < b.location ? -1 : a.location > b.location ? 1 : 0; })
+        .map(function(r){ return { cls: LOC_CLS[locs.indexOf(r.location) % LOC_CLS.length], name: r.location, faded: r.open === false, id: r.id }; }); }); });
+    var width = DAYS.map(function(d, di){ return Math.max(1, Math.max.apply(null, grid.map(function(row){ return row[di].length; }))); });
+    var cols = width.reduce(function(a, b){ return a + b; }, 0);
+    return { minWidth: Math.max(560, 92 + cols * 118), times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: -1, grid: grid, width: width };
+  }
+
   function mount(host, city, o){
-    o = o || {}; var cfg = CITY_SCHEDULE[city]; host.innerHTML = ""; if (!cfg) return null; css();
+    o = o || {}; var cfg = typeof city === "object" ? city : CITY_SCHEDULE[city]; host.innerHTML = ""; if (!cfg) return null; css();
     var max = o.max || 2, order = [], inputs = [], anyFaded = false;
     var box = el("div", "tslots"), wrap = el("div", "slots-wrap"), tbl = el("table", "slots"), thead = el("thead"), tbody = el("tbody");
     tbl.style.minWidth = (cfg.minWidth || 900) + "px";
     var hr = el("tr"); hr.appendChild(el("th", "th-time", "שעה / יום"));
-    DAYS.forEach(function(d, di){ var th = el("th", DAY_TH_CLASS[d], d + "'"); var cs = cfg.grid[0][di].length; if (cs > 1) th.colSpan = cs; hr.appendChild(th); });
+    var dW = function(di){ return cfg.width ? cfg.width[di] : cfg.grid[0][di].length; };
+    DAYS.forEach(function(d, di){ var th = el("th", DAY_TH_CLASS[d], d + "'"); var cs = dW(di); if (cs > 1) th.colSpan = cs; hr.appendChild(th); });
     thead.appendChild(hr);
     cfg.times.forEach(function(time, ti){
       var tr = el("tr"); if (cfg.breakAfterIndex >= 0 && ti === cfg.breakAfterIndex + 1) tr.className = "brk";
@@ -99,12 +121,13 @@
       if (cfg.footnoteRows && cfg.footnoteRows.indexOf(ti) !== -1){ var fm = el("span", "", " **"); fm.style.color = "var(--maroon)"; td0.appendChild(fm); }
       tr.appendChild(td0);
       DAYS.forEach(function(day, di){
-        var hubs = cfg.grid[ti][di], dw = cfg.grid[0][di].length;
+        var hubs = cfg.grid[ti][di], dw = dW(di);
+        if (!hubs.length){ var et = el("td", "empty-td day-end"); if (dw > 1) et.colSpan = dw; tr.appendChild(et); return; }
         hubs.forEach(function(hub, hi){
           var td = el("td"); if (hi === hubs.length - 1) td.classList.add("day-end");
           if (hubs.length < dw && hi === hubs.length - 1) td.colSpan = dw - hubs.length + 1;
           var lb = el("label", "slot2"), inp = el("input"); inp.type = "checkbox";
-          inp.dataset.day = day; inp.dataset.time = time; inp.dataset.group = hub.name;
+          inp.dataset.day = day; inp.dataset.time = time; inp.dataset.group = hub.name; if (hub.id != null) inp.dataset.sid = String(hub.id);
           inp.setAttribute("aria-label", dayNamesFull[day] + ", " + time + " - " + hub.name);
           var face = el("span", "slot2-face " + hub.cls, hub.name);
           if (hub.faded){ face.classList.add("transparent-cell"); inp.disabled = true; inp.dataset.faded = "1"; anyFaded = true;
@@ -133,9 +156,9 @@
       if (cb.checked){ if (order.length >= max){ cb.checked = false; return; } order.push(cb); }
       else { var i = order.indexOf(cb); if (i > -1) order.splice(i, 1); }
       paint(); }); });
-    var api = { picked: function(){ return order.map(function(cb){ return { day: cb.dataset.day, time_label: cb.dataset.time, location: cb.dataset.group }; }); },
+    var api = { picked: function(){ return order.map(function(cb){ var x = { day: cb.dataset.day, time_label: cb.dataset.time, location: cb.dataset.group }; if (cb.dataset.sid) x.session_id = Number(cb.dataset.sid); return x; }); },
                 clear: function(){ order = []; inputs.forEach(function(cb){ cb.checked = false; }); paint(); } };
     paint(); return api;
   }
-  window.TELEM_SLOTS = { CITY_SCHEDULE: CITY_SCHEDULE, DAYS: DAYS, has: function(c){ return !!CITY_SCHEDULE[c]; }, mount: mount };
+  window.TELEM_SLOTS = { CITY_SCHEDULE: CITY_SCHEDULE, DAYS: DAYS, has: function(c){ return !!CITY_SCHEDULE[c]; }, mount: mount, fromGroups: fromGroups };
 })();

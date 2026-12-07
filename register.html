@@ -827,8 +827,8 @@
 
 </div>
 
-<script src="slots-grid.js?v=1"></script>
 <script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="slots-grid.js?v=2"></script>
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
 
@@ -1921,22 +1921,32 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     ["activityStartDate", "earlyUntil"].forEach(function(k){ if (x[k] != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(x[k]))) delete x[k]; });
     return x; }
   // מנ-635 (נועה 7.12): בחירת שתי קבוצות קבועות – אותה טבלה כמו בטופס השיבוץ; הבחירה נשלחת עם ההרשמה ונכנסת להתראה (הצוות משבץ)
-  var GRP = { prices: null, city: "", key: "", api: null };
+  var GRP = { prices: null, city: "", key: "", api: null, cfg: {}, ask: {} };
+  // נועה 7.12: הטבלה – מהקבוצות שבמערכת (reg_groups_grid, קובץ 236): יום, שעה, מוקד, פתוח/סגור. אין פונקציה עדיין – הטבלה הקבועה של טופס השיבוץ
+  function grpCfg(city){
+    if (city in GRP.cfg) return Promise.resolve(GRP.cfg[city]);
+    if (!GRP.ask[city]) GRP.ask[city] = callSupabase("reg_groups_grid", { city: city }).then(function(rows){
+      GRP.cfg[city] = Array.isArray(rows) ? TELEM_SLOTS.fromGroups(rows) : null; return GRP.cfg[city];
+    }).catch(function(){ GRP.cfg[city] = TELEM_SLOTS.has(city) ? TELEM_SLOTS.CITY_SCHEDULE[city] : null; return GRP.cfg[city]; });
+    return GRP.ask[city]; }
   function grpCities(){
     var c = cityEl.value, x = GRP.prices && GRP.prices[c];
     if (!x || x.groupsPick !== true || !window.TELEM_SLOTS || REG_CODE || SIGN_CODE) return [];
     var list = Array.isArray(x.groupCities) && x.groupCities.length ? x.groupCities.filter(function(v){ return typeof v === "string"; }) : [c];
-    return list.filter(function(v){ return TELEM_SLOTS.has(v); });   // נועה 7.12: הטבלה של העיר – לכל בתי הספר בעיר (גם השקמים)
+    return list;   // נועה 7.12: הטבלה של העיר – לכל בתי הספר בעיר (גם השקמים); עיר בלי קבוצות – לא מוצגת
   }
   function grpMount(city){
-    GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), city, { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
+    GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), GRP.cfg[city], { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
       maxText: "נבחרו שתי קבוצות. כדי לבחור תא אחר, בטלו סימון של אחד הקיימים.",
       onChange: function(p){ if (p.length === 2) setInvalid("field-groups", false); } });
     Array.prototype.forEach.call(document.querySelectorAll("#grpCities button"), function(b){ b.setAttribute("aria-pressed", b.dataset.city === city ? "true" : "false"); });
   }
   function grpUpdate(){
     var fs = document.getElementById("groupsFs"); if (!fs) return;
-    var list = grpCities(), key = list.join("|");
+    var want = grpCities();
+    Promise.all(want.map(grpCfg)).then(function(){ grpPaint(want.filter(function(v){ return !!GRP.cfg[v]; })); }); }
+  function grpPaint(list){
+    var fs = document.getElementById("groupsFs"), key = list.join("|");
     fs.hidden = !list.length;
     if (!list.length) { GRP.key = ""; GRP.api = null; document.getElementById("grpGrid").innerHTML = ""; return; }
     if (key === GRP.key) return;   // בלי לצייר מחדש כשלא השתנה כלום (לא מאבדים בחירה)
