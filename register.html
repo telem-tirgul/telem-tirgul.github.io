@@ -190,6 +190,7 @@
     box-shadow:0 0 0 3px rgba(90,18,22,.12);
   }
 
+  .grp-msg{ font-size:15px; font-weight:700; color:#5A1216; background:#F7F1E8; border:1px solid #EADFD2; border-radius:12px; padding:12px 14px; text-align:center; }
   .grp-cities{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
   .grp-cities button{ height:34px; padding:0 16px; border-radius:999px; border:1.5px solid #5A1216; background:#fff; color:#5A1216; font:inherit; font-weight:700; font-size:14px; cursor:pointer; }
   .grp-cities button[aria-pressed="true"]{ background:#5A1216; color:#fff; }
@@ -708,14 +709,14 @@
     <fieldset id="groupsFs" hidden>
       <legend data-t="r.grp_h">בחירת קבוצות קבועות</legend>
       <div class="field" id="field-groups">
-        <div class="hint" style="font-size:14px;margin-bottom:10px;" data-t="r.grp_hint">לחצו על <b>שני</b> התאים המתאימים לכם – כל תא הוא מקום, יום ושעה קבועים בשבוע. השיבוץ הסופי יאושר על ידינו.</div>
-        <div style="margin-bottom:14px; display:flex; flex-direction:column; gap:6px; color:#5A1216;">
+        <div class="grp-msg" id="grpMsg" hidden data-t="r.grp_msg">נחזור אליכם בנוגע לשיבוץ לקבוצות הקבועות.</div>
+        <div class="hint grp-only" style="font-size:14px;margin-bottom:10px;" data-t="r.grp_hint">לחצו על <b>שני</b> התאים המתאימים לכם – כל תא הוא מקום, יום ושעה קבועים בשבוע. השיבוץ הסופי יאושר על ידינו.</div>
+        <div class="grp-only" style="margin-bottom:14px; color:#5A1216;">
           <div data-t="t039g"><strong>* ניתן לבחור בכל אחד מהמועדים ללא קשר לביה"ס בו אתם לומדים.</strong></div>
-          <div data-t="t040g"><strong>** השעות בטבלה יתאימו ללוח הצלצולים הבית ספרי.</strong></div>
         </div>
         <div id="grpCities" class="grp-cities" hidden></div>
         <div id="grpGrid"></div>
-        <div class="error-msg" style="text-align:center;margin-top:6px;" data-t="r.grp_err">יש לבחור שתי קבוצות</div>
+        <div class="error-msg grp-only" style="text-align:center;margin-top:6px;" data-t="r.grp_err">יש לבחור שתי קבוצות</div>
       </div>
     </fieldset>
 
@@ -828,7 +829,7 @@
 </div>
 
 <script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
-<script src="slots-grid.js?v=4"></script>
+<script src="slots-grid.js?v=5"></script>
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
 
@@ -1925,9 +1926,10 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // נועה 7.12: הטבלה – מהקבוצות שבמערכת (reg_groups_grid, קובץ 236): יום, שעה, מוקד, פתוח/סגור. אין פונקציה עדיין – הטבלה הקבועה של טופס השיבוץ
   function grpCfg(city){
     if (city in GRP.cfg) return Promise.resolve(GRP.cfg[city]);
-    if (!GRP.ask[city]) GRP.ask[city] = callSupabase("reg_groups_grid", { city: city }).then(function(rows){
+    var once = function(){ return callSupabase("reg_groups_grid", { city: city }); };
+    if (!GRP.ask[city]) GRP.ask[city] = once().catch(function(){ return new Promise(function(r){ setTimeout(r, 1500); }).then(once); }).then(function(rows){
       GRP.cfg[city] = Array.isArray(rows) ? TELEM_SLOTS.fromGroups(rows) : null; return GRP.cfg[city];
-    }).catch(function(){ delete GRP.ask[city]; return TELEM_SLOTS.has(city) ? TELEM_SLOTS.CITY_SCHEDULE[city] : null; });   // שגיאה – לא נשמרת (בפעם הבאה מנסים שוב)
+    }).catch(function(){ delete GRP.ask[city]; return "err"; });   // מנ-637: ניסיון חוזר אחד; אחרי זה – הודעה להורה (בלי הטבלה הקבועה)
     return GRP.ask[city]; }
   function grpCities(){
     var c = cityEl.value, x = GRP.prices && GRP.prices[c];
@@ -1936,9 +1938,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     return list;   // נועה 7.12: הטבלה של העיר – לכל בתי הספר בעיר (גם השקמים); עיר בלי קבוצות – לא מוצגת
   }
   function grpMount(city){
-    GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), (GRP.tmp || {})[city] || GRP.cfg[city], { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
+    GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), GRP.cfg[city], { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
       maxText: "נבחרו שתי קבוצות. כדי לבחור תא אחר, בטלו סימון של אחד הקיימים.",
-      onChange: function(p){ if (p.length === 2) setInvalid("field-groups", false); } });
+      onChange: function(p){ if (p.length >= grpNeed()) setInvalid("field-groups", false); } });
     Array.prototype.forEach.call(document.querySelectorAll("#grpCities button"), function(b){ b.setAttribute("aria-pressed", b.dataset.city === city ? "true" : "false"); });
   }
   function grpUpdate(){
@@ -1946,12 +1948,15 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var want = grpCities();
     Promise.all(want.map(grpCfg)).then(function(cf){
       if (want.join("|") !== grpCities().join("|")) return;   // בינתיים עברו לעיר אחרת – לא מציירים את הקודמת (בדיקה בלתי תלויה 7.12)
-      GRP.tmp = {}; want.forEach(function(v, i){ GRP.tmp[v] = cf[i]; });
-      grpPaint(want.filter(function(v, i){ return !!cf[i]; })); }); }
+      GRP.err = want.length > 0 && cf.every(function(x){ return x === "err" || !x; }) && cf.some(function(x){ return x === "err"; });
+      grpPaint(want.filter(function(v, i){ return cf[i] && cf[i] !== "err" && grpOpenN(cf[i]) > 0; })); }); }
+  function grpOpenN(cfg){ var n = 0; cfg.grid.forEach(function(r){ r.forEach(function(hs){ hs.forEach(function(h){ if (!h.faded) n++; }); }); }); return n; }   // עיר בלי קבוצה פתוחה – לא מוצגת
   function grpPaint(list){
-    var fs = document.getElementById("groupsFs"), key = list.join("|");
-    fs.hidden = !list.length;
-    if (!list.length) { GRP.key = ""; GRP.api = null; document.getElementById("grpGrid").innerHTML = ""; return; }
+    var fs = document.getElementById("groupsFs"), key = list.join("|"), msg = document.getElementById("grpMsg");
+    msg.hidden = !(GRP.err && !list.length);   // מנ-637 (נועה): הטבלה לא נטענה – הודעה, בלי חסימה
+    fs.hidden = !list.length && msg.hidden;
+    if (!list.length) { GRP.key = ""; GRP.api = null; document.getElementById("grpGrid").innerHTML = ""; document.getElementById("field-groups").querySelectorAll(".grp-only").forEach(function(x){ x.hidden = true; }); return; }
+    document.getElementById("field-groups").querySelectorAll(".grp-only").forEach(function(x){ x.hidden = false; });
     if (key === GRP.key) return;   // בלי לצייר מחדש כשלא השתנה כלום (לא מאבדים בחירה)
     GRP.key = key;
     var ch = document.getElementById("grpCities"); ch.innerHTML = ""; ch.hidden = list.length < 2;
@@ -1960,6 +1965,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       ch.appendChild(b); });
     grpMount(list.indexOf(cityEl.value) > -1 ? cityEl.value : list[0]);
   }
+  function grpNeed(){ return GRP.api ? Math.min(2, GRP.api.open()) : 0; }   // מנ-637: שתיים, או כמה שפתוחות (בדיקה בלתי תלויה)
   function grpPicked(){ var fs = document.getElementById("groupsFs"); return fs && !fs.hidden && GRP.api ? GRP.api.picked().map(function(x){ return Object.assign(x, { city: GRP.city }); }) : null; }
   cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
@@ -2172,7 +2178,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     setInvalid("field-email", !emailOk);
     if (!emailOk) valid = false;
 
-    { const gp = grpPicked(); setInvalid("field-groups", !!gp && gp.length !== 2); if (gp && gp.length !== 2) valid = false; }   // מנ-635
+    { const ge = document.querySelector("#field-groups .error-msg"); if (ge && !ge.dataset.t2) { ge.dataset.t2 = ge.textContent; } if (ge) ge.textContent = grpNeed() === 1 ? "יש לבחור קבוצה" : ge.dataset.t2; }
+    { const gp = grpPicked(), nd = grpNeed(); setInvalid("field-groups", !!gp && gp.length < nd); if (gp && gp.length < nd) valid = false; }   // מנ-635 / מנ-637
 
     document.getElementById("termsConsentError").textContent =
       termsConsent ? "" : "יש לאשר את תנאי ההתקשרות כדי להמשיך.";

@@ -43,8 +43,8 @@
     }
   };
   var DAYS = ["א","ב","ג","ד","ה"];
-  var DAY_TH_CLASS = {"א":"th-a","ב":"th-b","ג":"th-g","ד":"th-d","ה":"th-h"};
-  var dayNamesFull = {"א":"יום א'","ב":"יום ב'","ג":"יום ג'","ד":"יום ד'","ה":"יום ה'"};
+  var DAY_TH_CLASS = {"א":"th-a","ב":"th-b","ג":"th-g","ד":"th-d","ה":"th-h","ו":"th-g"};
+  var dayNamesFull = {"א":"יום א'","ב":"יום ב'","ג":"יום ג'","ד":"יום ד'","ה":"יום ה'","ו":"יום ו'"};
   var CSS = [
     ".tslots{ --maroon:#5A1216; --maroon-light:#8B1E23; --gold:#D9A441; --gold-deep:#C9A45C; --grey:#8C8C8C; --paper:#FFFFFF; --ink:#2B2320; --ink-soft:#6B5F55; --border:#E5DDD3; color-scheme:light; }",
     ".tslots .th-time{ background:var(--maroon); } .tslots .th-a,.tslots .th-h{ background:var(--gold); } .tslots .th-b,.tslots .th-d{ background:var(--grey); } .tslots .th-g{ background:var(--maroon-light); }",
@@ -92,7 +92,7 @@
   // טבלה מהקבוצות במערכת: שורה לכל שעה, עמודה לכל מוקד ביום (כמה שצריך), צבע קבוע לכל מוקד בעיר, קבוצה סגורה = תא דהוי
   var LOC_CLS = ["g-br", "g-bo", "g-gv", "g-c4", "g-c5", "g-c6"];
   function fromGroups(rows){
-    rows = (rows || []).filter(function(r){ return r && DAYS.indexOf(r.day) > -1 && /^\d{2}:\d{2}$/.test(String(r.start || "")) && r.location; });
+    rows = (rows || []).filter(function(r){ return r && (DAYS.indexOf(r.day) > -1 || r.day === "ו") && /^\d{2}:\d{2}$/.test(String(r.start || "")) && r.location; });
     if (!rows.length) return null;
     var locs = []; rows.forEach(function(r){ if (locs.indexOf(r.location) < 0) locs.push(r.location); }); locs.sort();
     // אותו צבע כמו בטופס השיבוץ למוקד שמופיע שם (גם "בארי" = "בארי/עומר"); מוקד חדש – הצבע הפנוי הבא
@@ -103,13 +103,14 @@
     var keys = [], lab = {};
     rows.forEach(function(r){ var k = r.start + "|" + (r.end || ""); if (keys.indexOf(k) < 0){ keys.push(k); lab[k] = r.label || (r.start + (r.end ? "-" + r.end : "")); } });
     keys.sort();
-    var grid = keys.map(function(k){ return DAYS.map(function(d){
+    var days = rows.some(function(r){ return r.day === "ו"; }) ? DAYS.concat("ו") : DAYS;   // יום ו' – רק כשיש בו קבוצה
+    var grid = keys.map(function(k){ return days.map(function(d){
       return rows.filter(function(r){ return r.day === d && r.start + "|" + (r.end || "") === k; })
         .sort(function(a, b){ return a.location < b.location ? -1 : a.location > b.location ? 1 : 0; })
         .map(function(r){ return { cls: clsOf[r.location], name: r.location, faded: r.open === false, id: r.id }; }); }); });
     // כמו הטבלה באתר (נועה 7.12): עמודה אחת לכל יום; כמה קבוצות באותו יום ושעה – זו מתחת לזו באותו תא; קו זהב בהפסקה בין השעות
     var brk = -1; for (var i = 1; i < keys.length && brk < 0; i++){ var pe = keys[i - 1].split("|")[1], ns = keys[i].split("|")[0]; if (pe && ns > pe) brk = i - 1; }
-    return { minWidth: 640, times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: brk, grid: grid, width: [1, 1, 1, 1, 1], stack: true };
+    return { minWidth: 640, times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: brk, grid: grid, width: days.map(function(){ return 1; }), stack: true, days: days };
   }
 
   function mount(host, city, o){
@@ -119,7 +120,8 @@
     tbl.style.minWidth = (cfg.minWidth || 900) + "px";
     var hr = el("tr"); hr.appendChild(el("th", "th-time", "שעה / יום"));
     var dW = function(di){ return cfg.width ? cfg.width[di] : cfg.grid[0][di].length; };
-    DAYS.forEach(function(d, di){ var th = el("th", DAY_TH_CLASS[d], d + "'"); var cs = dW(di); if (cs > 1) th.colSpan = cs; hr.appendChild(th); });
+    var days = cfg.days || DAYS;
+    days.forEach(function(d, di){ var th = el("th", DAY_TH_CLASS[d], d + "'"); var cs = dW(di); if (cs > 1) th.colSpan = cs; hr.appendChild(th); });
     thead.appendChild(hr);
     function cell(hub, day, time){
       var lb = el("label", "slot2"), inp = el("input"); inp.type = "checkbox";
@@ -136,7 +138,7 @@
       var td0 = el("td", "time-td", time);
       if (cfg.footnoteRows && cfg.footnoteRows.indexOf(ti) !== -1){ var fm = el("span", "", " **"); fm.style.color = "var(--maroon)"; td0.appendChild(fm); }
       tr.appendChild(td0);
-      DAYS.forEach(function(day, di){
+      days.forEach(function(day, di){
         var hubs = cfg.grid[ti][di], dw = dW(di);
         if (!hubs.length){ var et = el("td", "empty-td"); if (dw > 1) et.colSpan = dw; tr.appendChild(et); return; }
         if (cfg.stack){ var std = el("td", "day-end stack-td"), box2 = el("div", "slot-stack"); hubs.forEach(function(hub){ box2.appendChild(cell(hub, day, time)); }); std.appendChild(box2); tr.appendChild(std); return; }
@@ -167,7 +169,8 @@
       if (cb.checked){ if (order.length >= max){ cb.checked = false; return; } order.push(cb); }
       else { var i = order.indexOf(cb); if (i > -1) order.splice(i, 1); }
       paint(); }); });
-    var api = { picked: function(){ return order.map(function(cb){ var x = { day: cb.dataset.day, time_label: cb.dataset.time, location: cb.dataset.group }; if (cb.dataset.sid) x.session_id = Number(cb.dataset.sid); return x; }); },
+    var api = { open: function(){ return inputs.filter(function(cb){ return cb.dataset.faded !== "1"; }).length; },
+                picked: function(){ return order.map(function(cb){ var x = { day: cb.dataset.day, time_label: cb.dataset.time, location: cb.dataset.group }; if (cb.dataset.sid) x.session_id = Number(cb.dataset.sid); return x; }); },
                 clear: function(){ order = []; inputs.forEach(function(cb){ cb.checked = false; }); paint(); } };
     paint(); return api;
   }
