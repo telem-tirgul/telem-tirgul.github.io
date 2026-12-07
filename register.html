@@ -1959,7 +1959,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     msg.hidden = !GRP.err;   // מנ-637 (נועה): הטבלה לא נטענה – הודעה, בלי חסימה
     fs.hidden = !list.length && msg.hidden;
     if (!list.length) { GRP.key = ""; GRP.api = null; document.getElementById("grpGrid").innerHTML = ""; document.getElementById("field-groups").querySelectorAll(".grp-only").forEach(function(x){ x.hidden = true; }); return; }
-    document.getElementById("field-groups").querySelectorAll(".grp-only").forEach(function(x){ x.hidden = false; });
+    document.getElementById("field-groups").querySelectorAll(".grp-only").forEach(function(x){ x.hidden = false; }); grpOne();   // בדיקה בלתי תלויה (סבב 4): אחרת שתי ההוראות
     if (key === GRP.key) return;   // בלי לצייר מחדש כשלא השתנה כלום (לא מאבדים בחירה)
     GRP.key = key;
     var ch = document.getElementById("grpCities"); ch.innerHTML = ""; ch.hidden = list.length < 2;
@@ -1969,7 +1969,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     grpMount(list.indexOf(cityEl.value) > -1 ? cityEl.value : list[0]);
   }
   function grpNeed(){ return GRP.api && !GRP.err ? Math.min(2, GRP.api.open()) : 0; }   // מנ-637: שתיים, או כמה שפתוחות (בדיקה בלתי תלויה)
-  function grpOne(){ var one = grpNeed() === 1;   // רק קבוצה אחת פתוחה – ההוראה וההודעה ליחיד (נוסחים נפרדים, עריכים)
+  function grpOne(){ var one = GRP.api ? GRP.api.open() === 1 : false;   // רק קבוצה אחת פתוחה – ההוראה וההודעה ליחיד (נוסחים נפרדים, עריכים)
     [["grpHint2", !one], ["grpHint1", one], ["grpErr2", !one], ["grpErr1", one]].forEach(function(x){ var e = document.getElementById(x[0]); if (e) e.hidden = !x[1] || !GRP.api; }); }
   function grpPicked(){ var fs = document.getElementById("groupsFs"); return fs && !fs.hidden && GRP.api ? GRP.api.picked().map(function(x){ return Object.assign(x, { city: GRP.city }); }) : null; }
   cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);

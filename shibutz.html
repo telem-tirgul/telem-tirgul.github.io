@@ -591,7 +591,7 @@
   // schedule data, per city — only cities with a real hub table listed here;
   // a city with no entry falls back to the "page will update" placeholder
   // מנ-635: הטבלה (ערים / שעות / מוקדים / תאים דהויים) – ב-slots-grid.js, משותפת לטופס ההרשמה
-  var CITY_SCHEDULE = window.TELEM_SLOTS.CITY_SCHEDULE;
+  var CITY_SCHEDULE = (window.TELEM_SLOTS || {}).CITY_SCHEDULE || {};   // הקובץ לא נטען – "הדף יתעדכן" (לא נופל)
 
 
   var slotsPlaceholder = document.getElementById('slotsPlaceholder');
