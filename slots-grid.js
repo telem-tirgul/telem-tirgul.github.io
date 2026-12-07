@@ -61,7 +61,7 @@
     ".tslots table.slots tbody td.day-end{ border-left:3px solid var(--gold); border-radius:9px; }",
     ".tslots table.slots tbody tr.brk td{ border-top:3px solid var(--gold); }",
     ".tslots .slot2{ display:flex; position:relative; }",
-    ".tslots .slot2 input{ position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; width:100%; height:100%; }",
+    ".tslots .slot2 input{ position:absolute; opacity:0 !important; inset:0; margin:0; cursor:pointer; width:100%; height:100%; }",   /* הכלל הכללי לשדה נעול (opacity:1) הציג ריבוע בתא דהוי */
     ".tslots .slot2 .slot2-face{ display:flex; align-items:center; justify-content:center; text-align:center; min-height:44px; width:100%; border-radius:9px; border:1.5px solid transparent; font-size:11.5px; font-weight:700; line-height:1.3; padding:5px 3px; transition:.12s; }",
     ".tslots .slot2 input:checked + .slot2-face{ border-color:var(--maroon); box-shadow:inset 0 0 0 1.5px var(--maroon); }",
     ".tslots .slot2 input:disabled:not(:checked) + .slot2-face{ opacity:.35; cursor:not-allowed; }",
