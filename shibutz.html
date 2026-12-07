@@ -649,7 +649,7 @@
   // הלימודים" (מילוי חופשי, כמו בכפר סבא) במקום טבלת המועדים הקבועה של הוד
   // השרון - כל שאר בתי הספר בהוד השרון ממשיכים לקבל את הטבלה הקבועה הרגילה.
   function isFreeTextMode(){
-    return isFreeTextCity(cityEl.value) ||
+    return !window.TELEM_SLOTS || isFreeTextCity(cityEl.value) ||   // מנ-639: הטבלה לא נטענה – מילוי "סיום יום הלימודים" (לא נתקעים)
       (cityEl.value === 'הוד השרון' && schoolEl.value === 'השקמים');
   }
 
