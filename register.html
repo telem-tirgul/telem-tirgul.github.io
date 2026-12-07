@@ -1926,7 +1926,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var c = cityEl.value, x = GRP.prices && GRP.prices[c];
     if (!x || x.groupsPick !== true || !window.TELEM_SLOTS || REG_CODE || SIGN_CODE) return [];
     var list = Array.isArray(x.groupCities) && x.groupCities.length ? x.groupCities.filter(function(v){ return typeof v === "string"; }) : [c];
-    return list.filter(function(v){ return TELEM_SLOTS.has(v) && !(v === "הוד השרון" && schoolEl.value === "השקמים"); });   // השקמים – כמו בטופס השיבוץ (בלי טבלה)
+    return list.filter(function(v){ return TELEM_SLOTS.has(v); });   // נועה 7.12: הטבלה של העיר – לכל בתי הספר בעיר (גם השקמים)
   }
   function grpMount(city){
     GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), city, { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
