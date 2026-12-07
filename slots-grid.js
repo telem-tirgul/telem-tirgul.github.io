@@ -94,13 +94,18 @@
     rows = (rows || []).filter(function(r){ return r && DAYS.indexOf(r.day) > -1 && /^\d{2}:\d{2}$/.test(String(r.start || "")) && r.location; });
     if (!rows.length) return null;
     var locs = []; rows.forEach(function(r){ if (locs.indexOf(r.location) < 0) locs.push(r.location); }); locs.sort();
+    // אותו צבע כמו בטופס השיבוץ למוקד שמופיע שם (גם "בארי" = "בארי/עומר"); מוקד חדש – הצבע הפנוי הבא
+    var known = {}; Object.keys(CITY_SCHEDULE).forEach(function(c){ CITY_SCHEDULE[c].grid.forEach(function(row){ row.forEach(function(hs){ hs.forEach(function(h){ known[h.name] = h.cls; h.name.split("/").forEach(function(x){ if (!known[x]) known[x] = h.cls; }); }); }); }); });
+    var clsOf = {}, used = [];
+    locs.forEach(function(l){ var k = known[l] || l.split("/").map(function(x){ return known[x]; }).filter(Boolean)[0]; if (k && used.indexOf(k) < 0){ clsOf[l] = k; used.push(k); } });
+    locs.forEach(function(l){ if (!clsOf[l]){ var f = LOC_CLS.filter(function(c){ return used.indexOf(c) < 0; })[0] || LOC_CLS[locs.indexOf(l) % LOC_CLS.length]; clsOf[l] = f; used.push(f); } });
     var keys = [], lab = {};
     rows.forEach(function(r){ var k = r.start + "|" + (r.end || ""); if (keys.indexOf(k) < 0){ keys.push(k); lab[k] = r.label || (r.start + (r.end ? "-" + r.end : "")); } });
     keys.sort();
     var grid = keys.map(function(k){ return DAYS.map(function(d){
       return rows.filter(function(r){ return r.day === d && r.start + "|" + (r.end || "") === k; })
         .sort(function(a, b){ return a.location < b.location ? -1 : a.location > b.location ? 1 : 0; })
-        .map(function(r){ return { cls: LOC_CLS[locs.indexOf(r.location) % LOC_CLS.length], name: r.location, faded: r.open === false, id: r.id }; }); }); });
+        .map(function(r){ return { cls: clsOf[r.location], name: r.location, faded: r.open === false, id: r.id }; }); }); });
     var width = DAYS.map(function(d, di){ return Math.max(1, Math.max.apply(null, grid.map(function(row){ return row[di].length; }))); });
     var cols = width.reduce(function(a, b){ return a + b; }, 0);
     return { minWidth: Math.max(560, 92 + cols * 118), times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: -1, grid: grid, width: width };
