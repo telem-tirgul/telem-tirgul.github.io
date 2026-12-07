@@ -190,6 +190,9 @@
     box-shadow:0 0 0 3px rgba(90,18,22,.12);
   }
 
+  .grp-cities{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .grp-cities button{ height:34px; padding:0 16px; border-radius:999px; border:1.5px solid #5A1216; background:#fff; color:#5A1216; font:inherit; font-weight:700; font-size:14px; cursor:pointer; }
+  .grp-cities button[aria-pressed="true"]{ background:#5A1216; color:#fff; }
   .error-msg{ font-size:12.5px; color:var(--error); font-weight:700; min-height:15px; display:none; }
   .field.invalid .error-msg{ display:block; }
   .field.invalid input, .field.invalid select{ border-color:var(--error); }
@@ -701,6 +704,21 @@
       </div>
     </fieldset>
 
+    <!-- מנ-635 (נועה 7.12): בחירת שתי קבוצות קבועות – אותה טבלה כמו בטופס השיבוץ (slots-grid.js). מוצג רק בעיר שהבחירה פתוחה בה (⚙ במערכת הניהול). -->
+    <fieldset id="groupsFs" hidden>
+      <legend data-t="r.grp_h">בחירת קבוצות קבועות</legend>
+      <div class="field" id="field-groups">
+        <div class="hint" style="font-size:14px;margin-bottom:10px;" data-t="r.grp_hint">לחצו על <b>שני</b> התאים המתאימים לכם – כל תא הוא מקום, יום ושעה קבועים בשבוע. השיבוץ הסופי יאושר על ידינו.</div>
+        <div style="margin-bottom:14px; display:flex; flex-direction:column; gap:6px; color:#5A1216;">
+          <div data-t="t039g"><strong>* ניתן לבחור בכל אחד מהמועדים ללא קשר לביה"ס בו אתם לומדים.</strong></div>
+          <div data-t="t040g"><strong>** השעות בטבלה יתאימו ללוח הצלצולים הבית ספרי.</strong></div>
+        </div>
+        <div id="grpCities" class="grp-cities" hidden></div>
+        <div id="grpGrid"></div>
+        <div class="error-msg" style="text-align:center;margin-top:6px;" data-t="r.grp_err">יש לבחור שתי קבוצות</div>
+      </div>
+    </fieldset>
+
     <fieldset>
       <legend data-t="t046">פרטי ההורה</legend>
       <div class="row">
@@ -809,6 +827,7 @@
 
 </div>
 
+<script src="slots-grid.js?v=1"></script>
 <script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
@@ -1901,6 +1920,35 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     ["registrationFee", "materialsFee"].forEach(function(k){ if (x[k] != null) x[k] = num(x[k]); });
     ["activityStartDate", "earlyUntil"].forEach(function(k){ if (x[k] != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(x[k]))) delete x[k]; });
     return x; }
+  // מנ-635 (נועה 7.12): בחירת שתי קבוצות קבועות – אותה טבלה כמו בטופס השיבוץ; הבחירה נשלחת עם ההרשמה ונכנסת להתראה (הצוות משבץ)
+  var GRP = { prices: null, city: "", key: "", api: null };
+  function grpCities(){
+    var c = cityEl.value, x = GRP.prices && GRP.prices[c];
+    if (!x || x.groupsPick !== true || !window.TELEM_SLOTS || REG_CODE || SIGN_CODE) return [];
+    var list = Array.isArray(x.groupCities) && x.groupCities.length ? x.groupCities.filter(function(v){ return typeof v === "string"; }) : [c];
+    return list.filter(function(v){ return TELEM_SLOTS.has(v) && !(v === "הוד השרון" && schoolEl.value === "השקמים"); });   // השקמים – כמו בטופס השיבוץ (בלי טבלה)
+  }
+  function grpMount(city){
+    GRP.city = city; GRP.api = TELEM_SLOTS.mount(document.getElementById("grpGrid"), city, { max: 2, title: "הקבוצות שנבחרו:", empty: "טרם נבחרו קבוצות",
+      maxText: "נבחרו שתי קבוצות. כדי לבחור תא אחר, בטלו סימון של אחד הקיימים.",
+      onChange: function(p){ if (p.length === 2) setInvalid("field-groups", false); } });
+    Array.prototype.forEach.call(document.querySelectorAll("#grpCities button"), function(b){ b.setAttribute("aria-pressed", b.dataset.city === city ? "true" : "false"); });
+  }
+  function grpUpdate(){
+    var fs = document.getElementById("groupsFs"); if (!fs) return;
+    var list = grpCities(), key = list.join("|");
+    fs.hidden = !list.length;
+    if (!list.length) { GRP.key = ""; GRP.api = null; document.getElementById("grpGrid").innerHTML = ""; return; }
+    if (key === GRP.key) return;   // בלי לצייר מחדש כשלא השתנה כלום (לא מאבדים בחירה)
+    GRP.key = key;
+    var ch = document.getElementById("grpCities"); ch.innerHTML = ""; ch.hidden = list.length < 2;
+    list.forEach(function(v){ var b = document.createElement("button"); b.type = "button"; b.dataset.city = v; b.textContent = v;
+      b.onclick = function(){ if (v === GRP.city) return; if (GRP.api && GRP.api.picked().length && !confirm("המעבר לעיר אחרת יבטל את הקבוצות שנבחרו. להמשיך?")) return; grpMount(v); };
+      ch.appendChild(b); });
+    grpMount(list.indexOf(cityEl.value) > -1 ? cityEl.value : list[0]);
+  }
+  function grpPicked(){ var fs = document.getElementById("groupsFs"); return fs && !fs.hidden && GRP.api ? GRP.api.picked().map(function(x){ return Object.assign(x, { city: GRP.city }); }) : null; }
+  cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
     if (!all || typeof all !== "object") return;
     Object.keys(all).forEach(function(c){
@@ -1911,6 +1959,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (DISC) discApply();
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); updateTermsBox();
     REG_OPEN = all; regClosedCheck();
+    GRP.prices = all; grpUpdate();
   }).catch(function(){});
   // 5.19.57: חוקי חיוב לטופס (שיחת התשלומים: billing_rules_public). אין פונקציה / שגיאה = אין חוק (חודש מלא).
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("billing_rules_public", null)).then(function(x){
@@ -2110,6 +2159,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     setInvalid("field-email", !emailOk);
     if (!emailOk) valid = false;
 
+    { const gp = grpPicked(); setInvalid("field-groups", !!gp && gp.length !== 2); if (gp && gp.length !== 2) valid = false; }   // מנ-635
+
     document.getElementById("termsConsentError").textContent =
       termsConsent ? "" : "יש לאשר את תנאי ההתקשרות כדי להמשיך.";
     if (!termsConsent) valid = false;
@@ -2165,6 +2216,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       parent: { first_name: parentFirst, last_name: parentLast, phone: phone, email: email }
     };
     if (REG_CODE) payload.reg_code = REG_CODE;   // תש-59: ההרשמה לאותו כרטיס
+    { const gp = grpPicked(); if (gp && gp.length) payload.groups = gp; }   // מנ-635: שתי קבוצות קבועות (form-submit 1.8 → התראת ההרשמה)
     if (TRIAL) payload.consent_recur = !!(document.getElementById("f-consent") || {}).checked;   // תש-70: חודש ניסיון – אישור הוראת קבע
 
     if (SIGN_CODE) {   // נועה 4.11: מהכרטיס – הקורס הקיים מסומן "טופס חתום" (בלי הרשמה חדשה)

@@ -567,6 +567,7 @@
 </div>
 
 <script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="slots-grid.js?v=1"></script>
 <script>
 (function(){
   // international format, digits only, no + or leading zeros — e.g. 972501234567
@@ -589,44 +590,9 @@
 
   // schedule data, per city — only cities with a real hub table listed here;
   // a city with no entry falls back to the "page will update" placeholder
-  var CITY_SCHEDULE = {
-    "ראש העין": {
-      minWidth: 900,
-      times: ["13:00-13:45","13:45-14:30","14:30-15:15","15:30-16:15","16:15-17:00"],
-      breakAfterIndex: 2,
-      // שלוש השורות הראשונות מסומנות בכוכביות אדומות (**), המפנות להערה
-      // שמעל הטבלה ("** השעות בטבלה יתאימו ללוח הצלצולים הבית ספרי")
-      footnoteRows: [0, 1, 2],
-      grid: (function(){
-        // faded:true = מועד סגור להרשמה (תא דהוי) - לא ניתן לבחירה
-        var A = [ // 13:00–15:15
-          [{cls:'g-gv',name:'גוונים/היובל',faded:true},{cls:'g-bo',name:'בארי/עומר',faded:true}],
-          [{cls:'g-gv',name:'גוונים/היובל'},{cls:'g-br',name:'בראשית',faded:true}],
-          [{cls:'g-gv',name:'גוונים/היובל'},{cls:'g-bo',name:'בארי/עומר',faded:true}],
-          [{cls:'g-br',name:'בראשית'},{cls:'g-bo',name:'בארי/עומר',faded:true}],
-          [{cls:'g-gv',name:'גוונים/היובל',faded:true},{cls:'g-br',name:'בראשית',faded:true}]
-        ];
-        var B = [ // 15:30–17:00
-          [{cls:'g-br',name:'בראשית'},{cls:'g-bo',name:'בארי/עומר'}],
-          [{cls:'g-bo',name:'בארי/עומר'},{cls:'g-br',name:'בראשית'}],
-          [{cls:'g-br',name:'בראשית'},{cls:'g-bo',name:'בארי/עומר'}],
-          [{cls:'g-gv',name:'גוונים/היובל'},{cls:'g-bo',name:'בארי/עומר'}],
-          [{cls:'g-bo',name:'בארי/עומר'},{cls:'g-br',name:'בראשית'}]
-        ];
-        return [A, A, A, B, B];
-      })()
-    },
-    "הוד השרון": {
-      minWidth: 740,
-      times: ["13:30/13:45-14:30","14:15/14:30-15:15","15:15-16:00"],
-      breakAfterIndex: -1,
-      grid: [
-        [ [{cls:'g-br',name:'עתידים'}], [{cls:'g-bo',name:'השחר'}], [{cls:'g-gv',name:'הראשונים'}], [{cls:'g-br',name:'עתידים'}], [{cls:'g-bo',name:'השחר'}] ],
-        [ [{cls:'g-br',name:'עתידים'}], [{cls:'g-bo',name:'השחר'}], [{cls:'g-gv',name:'הראשונים'}], [{cls:'g-br',name:'עתידים'}], [{cls:'g-bo',name:'השחר'}] ],
-        [ [{cls:'g-gv',name:'הראשונים'}], [{cls:'g-br',name:'עתידים'}], [{cls:'g-bo',name:'השחר'}], [{cls:'g-gv',name:'הראשונים'}], [{cls:'g-br',name:'עתידים'}] ]
-      ]
-    }
-  };
+  // מנ-635: הטבלה (ערים / שעות / מוקדים / תאים דהויים) – ב-slots-grid.js, משותפת לטופס ההרשמה
+  var CITY_SCHEDULE = window.TELEM_SLOTS.CITY_SCHEDULE;
+
 
   var slotsPlaceholder = document.getElementById('slotsPlaceholder');
   var slotsContent = document.getElementById('slotsContent');
