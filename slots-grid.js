@@ -51,6 +51,7 @@
     ".tslots .g-gv{ background:#FBEBD2; color:#8A5A00; } .tslots .g-bo{ background:#E8E8E8; color:#4A4A4A; } .tslots .g-br{ background:#F3D9DA; color:var(--maroon); }",
     ".tslots .g-c4{ background:#E3EEDD; color:#3F6B2F; } .tslots .g-c5{ background:#E1ECF4; color:#2E5A7A; } .tslots .g-c6{ background:#EEE3F1; color:#6A3F7A; }",
     ".tslots td.empty-td{ background:transparent; }",
+    ".tslots td.stack-td{ vertical-align:top; } .tslots .slot-stack{ display:flex; flex-direction:column; gap:4px; }",
     ".tslots .slots-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }",
     ".tslots table.slots{ width:100%; min-width:900px; border-collapse:separate; border-spacing:4px; }",
     ".tslots table.slots thead th{ font-family:'Heebo',sans-serif; font-weight:800; font-size:15px; color:#fff; padding:12px 4px; border-radius:12px; text-align:center; white-space:nowrap; }",
@@ -106,9 +107,9 @@
       return rows.filter(function(r){ return r.day === d && r.start + "|" + (r.end || "") === k; })
         .sort(function(a, b){ return a.location < b.location ? -1 : a.location > b.location ? 1 : 0; })
         .map(function(r){ return { cls: clsOf[r.location], name: r.location, faded: r.open === false, id: r.id }; }); }); });
-    var width = DAYS.map(function(d, di){ return Math.max(1, Math.max.apply(null, grid.map(function(row){ return row[di].length; }))); });
-    var cols = width.reduce(function(a, b){ return a + b; }, 0);
-    return { minWidth: Math.max(560, 92 + cols * 118), times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: -1, grid: grid, width: width };
+    // כמו הטבלה באתר (נועה 7.12): עמודה אחת לכל יום; כמה קבוצות באותו יום ושעה – זו מתחת לזו באותו תא; קו זהב בהפסקה בין השעות
+    var brk = -1; for (var i = 1; i < keys.length && brk < 0; i++){ var pe = keys[i - 1].split("|")[1], ns = keys[i].split("|")[0]; if (pe && ns > pe) brk = i - 1; }
+    return { minWidth: 640, times: keys.map(function(k){ return lab[k]; }), breakAfterIndex: brk, grid: grid, width: [1, 1, 1, 1, 1], stack: true };
   }
 
   function mount(host, city, o){
@@ -120,6 +121,16 @@
     var dW = function(di){ return cfg.width ? cfg.width[di] : cfg.grid[0][di].length; };
     DAYS.forEach(function(d, di){ var th = el("th", DAY_TH_CLASS[d], d + "'"); var cs = dW(di); if (cs > 1) th.colSpan = cs; hr.appendChild(th); });
     thead.appendChild(hr);
+    function cell(hub, day, time){
+      var lb = el("label", "slot2"), inp = el("input"); inp.type = "checkbox";
+      inp.dataset.day = day; inp.dataset.time = time; inp.dataset.group = hub.name; if (hub.id != null) inp.dataset.sid = String(hub.id);
+      inp.setAttribute("aria-label", dayNamesFull[day] + ", " + time + " - " + hub.name);
+      var face = el("span", "slot2-face " + hub.cls, hub.name);
+      if (hub.faded){ face.classList.add("transparent-cell"); inp.disabled = true; inp.dataset.faded = "1"; anyFaded = true;
+        lb.addEventListener("mouseenter", function(){ showTip(lb); }); lb.addEventListener("mouseleave", hideTip);
+        lb.addEventListener("touchstart", function(e){ e.stopPropagation(); showTip(lb); if (tipT) clearTimeout(tipT); tipT = setTimeout(hideTip, 2200); }, { passive: true }); }
+            lb.appendChild(inp); lb.appendChild(face); lb.appendChild(el("span", "slot2-badge")); inputs.push(inp); return lb;
+    }
     cfg.times.forEach(function(time, ti){
       var tr = el("tr"); if (cfg.breakAfterIndex >= 0 && ti === cfg.breakAfterIndex + 1) tr.className = "brk";
       var td0 = el("td", "time-td", time);
@@ -127,18 +138,13 @@
       tr.appendChild(td0);
       DAYS.forEach(function(day, di){
         var hubs = cfg.grid[ti][di], dw = dW(di);
-        if (!hubs.length){ var et = el("td", "empty-td day-end"); if (dw > 1) et.colSpan = dw; tr.appendChild(et); return; }
+        if (!hubs.length){ var et = el("td", "empty-td"); if (dw > 1) et.colSpan = dw; tr.appendChild(et); return; }
+        if (cfg.stack){ var std = el("td", "day-end stack-td"), box2 = el("div", "slot-stack"); hubs.forEach(function(hub){ box2.appendChild(cell(hub, day, time)); }); std.appendChild(box2); tr.appendChild(std); return; }
         hubs.forEach(function(hub, hi){
           var td = el("td"); if (hi === hubs.length - 1) td.classList.add("day-end");
           if (hubs.length < dw && hi === hubs.length - 1) td.colSpan = dw - hubs.length + 1;
-          var lb = el("label", "slot2"), inp = el("input"); inp.type = "checkbox";
-          inp.dataset.day = day; inp.dataset.time = time; inp.dataset.group = hub.name; if (hub.id != null) inp.dataset.sid = String(hub.id);
-          inp.setAttribute("aria-label", dayNamesFull[day] + ", " + time + " - " + hub.name);
-          var face = el("span", "slot2-face " + hub.cls, hub.name);
-          if (hub.faded){ face.classList.add("transparent-cell"); inp.disabled = true; inp.dataset.faded = "1"; anyFaded = true;
-            lb.addEventListener("mouseenter", function(){ showTip(lb); }); lb.addEventListener("mouseleave", hideTip);
-            lb.addEventListener("touchstart", function(e){ e.stopPropagation(); showTip(lb); if (tipT) clearTimeout(tipT); tipT = setTimeout(hideTip, 2200); }, { passive: true }); }
-          lb.appendChild(inp); lb.appendChild(face); lb.appendChild(el("span", "slot2-badge")); td.appendChild(lb); tr.appendChild(td); inputs.push(inp);
+          var lb = cell(hub, day, time);
+          td.appendChild(lb); tr.appendChild(td);
         });
       });
       tbody.appendChild(tr);
