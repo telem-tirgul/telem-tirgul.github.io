@@ -6,7 +6,7 @@
 <script>
 try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }); } catch (e) {}
 /* כל-28 H-13 (1.12.2026): מוחקים את פרטי ההתחברות הישנים שנשמרו בכתובת הזו (Supabase), ורק אז מעבירים */
-try { Object.keys(localStorage).forEach(function(k){ if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); }); Object.keys(sessionStorage).forEach(function(k){ if (/^sb-.*-auth-token/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}
+try { Object.keys(localStorage).forEach(function(k){ if (/^sb-.*-auth-token|^telem_crm_session|^telem_portal_auth/.test(k)) localStorage.removeItem(k); }); Object.keys(sessionStorage).forEach(function(k){ if (/^sb-.*-auth-token|^telem_crm_session|^telem_portal_auth/.test(k)) sessionStorage.removeItem(k); }); } catch (e) {}
 location.replace("https://telem-sheli.pages.dev/" + location.search + location.hash);
 </script>
 <meta http-equiv="refresh" content="0; url=https://telem-sheli.pages.dev/">
