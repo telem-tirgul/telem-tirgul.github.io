@@ -785,7 +785,7 @@
         try {
           var el = document.getElementById("ts-box"); if (!el) { el = document.createElement("div"); el.id = "ts-box"; document.body.appendChild(el); }
           if (TS.id != null) { try { window.turnstile.remove(TS.id); } catch (e) {} TS.id = null; }
-          TS.id = window.turnstile.render(el, { sitekey: TS.siteKey, execution: "execute", appearance: "interaction-only", language: "he",
+          TS.id = window.turnstile.render(el, { sitekey: TS.siteKey, action: "course", execution: "execute", appearance: "interaction-only", language: "he",
             callback: function(t){ end(t); }, "error-callback": function(){ end(null, new Error("bot_check_failed")); }, "timeout-callback": function(){ end(null, new Error("bot_check_timeout")); } });
           window.turnstile.execute(TS.id);
         } catch (e) { end(null, e); }
