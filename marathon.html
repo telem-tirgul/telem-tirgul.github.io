@@ -902,6 +902,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     ["mar.legend1", "המפגשים - ימים ושעות", "כותרת המפגשים (כשיש קבוצה אחת)", {}, []],
     ["mar.intro1", "יש למלא את פרטי התלמיד/ה וההורה.", "הסבר מתחת למפגשים (כשיש קבוצה אחת)", {}, []],
     ["mar.full", "הקבוצה מלאה", "קבוצה מלאה", {}, []],
+    ["mar.full_wait", "הקבוצה מלאה – אפשר להצטרף לרשימת ההמתנה", "קבוצה מלאה – רשימת המתנה (5.25.43)", {}, []],
+    ["mk.wait_t", "📋 הצטרפות לרשימת ההמתנה", "רשימת המתנה – כותרת האפשרות (קבוצה מלאה)", {}, []],
+    ["mk.wait_s", "הקבוצה מלאה. נחזור אליכם אם יתפנה מקום", "רשימת המתנה – הסבר מתחת לכותרת", {}, []],
     ["mar.seats", "נותרו {מקומות} מקומות", "מעט מקומות (5 או פחות)", { "מקומות": "כמה מקומות נשארו בקבוצה" }, ["מקומות"]],
     ["mar.price_one", "מחיר המרתון", "שם הסכום (כשיש מחיר אחד)", {}, []],
     ["mar.closed", "ההרשמה למרתון זה סגורה. לפרטים: 052-9067101", "הודעה – מרתון סגור", {}, []],
@@ -1037,7 +1040,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     gs.forEach(function(g){
       var full = g.seats_left != null && g.seats_left <= 0;
       var lab = document.createElement("label"); lab.className = "price-option" + (full ? " full" : "");
-      var inp = document.createElement("input"); inp.type = "radio"; inp.name = "group"; inp.value = g.session_id; inp.disabled = full;
+      var inp = document.createElement("input"); inp.type = "radio"; inp.name = "group"; inp.value = g.session_id; if (full) inp.dataset.full = "1";   // 5.25.43 (נועה 16.12, מנ-659): קבוצה מלאה – בוחרים ומצטרפים לרשימת ההמתנה (רק "להשאיר פרטים")
       var wrap = document.createElement("div"), title = document.createElement("div"); title.className = "opt-title";
       var b = document.createElement("b"); b.textContent = g.label; title.appendChild(b);
       var add = function(text, cls){ var sp = document.createElement("span"); sp.className = "sep"; sp.textContent = " · "; title.appendChild(sp);
@@ -1049,18 +1052,19 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         title.appendChild(t); });
       // תלם 5.19.38: בית הספר כבר בשם המרתון
       wrap.appendChild(title);
-      var seats = full ? ttx("mar.full") : (g.seats_left != null && g.seats_left <= 5 ? ttx("mar.seats", { "מקומות": g.seats_left }) : "");
+      var seats = full ? ttx("mar.full_wait") : (g.seats_left != null && g.seats_left <= 5 ? ttx("mar.seats", { "מקומות": g.seats_left }) : "");
       if (seats) { var sd = document.createElement("div"); sd.className = "opt-seats"; sd.textContent = seats; wrap.appendChild(sd); }
       lab.appendChild(inp); lab.appendChild(wrap); box.appendChild(lab);
       // תלם 5.19.37: קבוצה אחת בלבד - לא צריך לבחור. מוצגים התאריכים והשעות, והקבוצה כבר נבחרה.
-      if (gs.length === 1 && !full) { inp.checked = true; lab.classList.add("selected", "single"); b.textContent = "המפגשים";
+      if (gs.length === 1) { inp.checked = true; lab.classList.add("selected", "single"); b.textContent = "המפגשים";
         document.getElementById("groupLegend").innerHTML = tt("mar.legend1");
         document.getElementById("marIntro").innerHTML = tt("mar.intro1"); }
       inp.addEventListener("change", function(){
         box.querySelectorAll(".price-option").forEach(function(l){ l.classList.toggle("selected", l.querySelector("input").checked); });
-        setInvalid("field-group", false);
+        setInvalid("field-group", false); if (window.mkWaitSet) window.mkWaitSet();
       });
     });
+    if (window.mkWaitSet) setTimeout(window.mkWaitSet, 0);
     if (window.mkRestore) setTimeout(window.mkRestore, 0);   // נועה 28.10: חזרה מדף התודה ("להשלמת ההרשמה") – הפרטים ממולאים
   }
   function loadMarathon(){
@@ -1652,6 +1656,14 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (m) document.getElementById("field-mode").classList.remove("invalid");
     if (window.__mBarUpd) window.__mBarUpd();
   }
+  // 5.25.43 (מנ-659): קבוצה מלאה נבחרה – רק "להשאיר פרטים", בנוסח של רשימת המתנה; ההרשמה והתשלום מוסתרים
+  function mkWait(){ var g = document.querySelector("input[name=group]:checked"); return !!(g && g.dataset.full === "1"); }
+  window.mkWaitSet = function(){ var w = mkWait(), lt = document.querySelector('#opt-mode-lead [data-t="mk.lead_t"]'), ls = document.querySelector('#opt-mode-lead [data-t="mk.lead_s"]');
+    if (lt) { if (!lt.dataset.orig) lt.dataset.orig = lt.innerHTML; lt.textContent = w ? ttx("mk.wait_t") : ""; if (!w) lt.innerHTML = lt.dataset.orig; }
+    if (ls) { if (!ls.dataset.orig) ls.dataset.orig = ls.innerHTML; ls.textContent = w ? ttx("mk.wait_s") : ""; if (!w) ls.innerHTML = ls.dataset.orig; }
+    ["opt-mode-paid", "opt-mode-reg"].forEach(function(id){ var e = document.getElementById(id); if (e) { e.hidden = w; if (w) { var r = e.querySelector("input"); if (r) r.checked = false; } } });
+    if (w) { var r = document.querySelector("input[name=mkmode][value=lead]"); if (r && !r.checked) { r.checked = true; mkPaidSet(false); } }
+    mkPaint(); };
   function mkNeedMode(){ var f = document.getElementById("field-mode"); f.classList.add("invalid"); f.scrollIntoView({ behavior: "smooth", block: "center" }); if (window.TELEM_BAD) TELEM_BAD(document.getElementById("leadBtn")); }
   document.querySelectorAll("input[name=mkmode]").forEach(function(r){ r.addEventListener("change", function(){ if (r.checked) mkPaidSet(r.value === "paid"); mkPaint();
     if ((r.value === "reg" || r.value === "paid") && r.checked) setTimeout(function(){ var h = document.querySelector("#regPart .reg-part-h"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); }); });
@@ -1685,8 +1697,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var gLbl = gObj ? (gObj.label || "") + (gObj.start_time ? " · " + String(gObj.start_time).slice(0, 5) + "–" + String(gObj.end_time || "").slice(0, 5) : "") : "";
     var mName = ev.name || "מרתון מתמטיקה", when = (ev.meetings || []).join(" · ");
     var payload = { website: document.getElementById("f-website").value, city: (MARATHON && MARATHON.city) || "", school: v("f-school"),
-      courses: ["מרתון: " + mName + (when ? " (" + when + ")" : "")], filled_by: "טופס מרתון – רק פרטים",
-      notes: "השאירו פרטים בטופס המרתון (בלי הרשמה)" + (gLbl ? " · " + gLbl : ""),
+      courses: ["מרתון: " + mName + (when ? " (" + when + ")" : "")], filled_by: mkWait() ? "טופס מרתון – רשימת המתנה" : "טופס מרתון – רק פרטים",
+      notes: (mkWait() ? "📋 רשימת המתנה (הקבוצה מלאה)" : "השאירו פרטים בטופס המרתון (בלי הרשמה)") + (gLbl ? " · " + gLbl : ""),
       session_id: gObj ? Number(gObj.session_id) : null,   // icredit-72 (נועה 12.11): הקבוצה שנבחרה – נשמרת בשורה בקורס (lead_session_id), בלי שיבוץ ובלי לתפוס מקום
       marathon_code: MARATHON_CODE || null,   // קובץ 118: כבר רשום/ה למרתון הזה → "הפרטים כבר אצלנו"
       student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone"), grade: v("f-grade"), math_level: needHak ? hakEl.value : null, english_level: null, school: v("f-school") },
