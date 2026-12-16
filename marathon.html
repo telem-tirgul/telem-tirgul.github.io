@@ -1657,7 +1657,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (window.__mBarUpd) window.__mBarUpd();
   }
   // 5.25.43 (מנ-659): קבוצה מלאה נבחרה – רק "להשאיר פרטים", בנוסח של רשימת המתנה; ההרשמה והתשלום מוסתרים
-  function mkWait(){ var g = document.querySelector("input[name=group]:checked"); return !!(g && g.dataset.full === "1"); }
+  // (ביקורת 16.12): רק בטופס הציבורי – לא בקישור האישי מהכרטיס (חתימה / הרשמה אישית) ולא בקישור "נרשמו בטלפון"
+  function mkWait(){ if (MSIGN || MREG || MPRE || document.documentElement.classList.contains("mk-card") || /[?&]phone=1(&|$)/.test(location.search)) return false;
+    var g = document.querySelector("input[name=group]:checked"); return !!(g && g.dataset.full === "1"); }
   window.mkWaitSet = function(){ var w = mkWait(), lt = document.querySelector('#opt-mode-lead [data-t="mk.lead_t"]'), ls = document.querySelector('#opt-mode-lead [data-t="mk.lead_s"]');
     if (lt) { if (!lt.dataset.orig) lt.dataset.orig = lt.innerHTML; lt.textContent = w ? ttx("mk.wait_t") : ""; if (!w) lt.innerHTML = lt.dataset.orig; }
     if (ls) { if (!ls.dataset.orig) ls.dataset.orig = ls.innerHTML; ls.textContent = w ? ttx("mk.wait_s") : ""; if (!w) ls.innerHTML = ls.dataset.orig; }
@@ -1678,8 +1680,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (!d || (d.code || "") !== (MARATHON_CODE || "")) return;
     MK_FIELDS.forEach(function(id){ var e = document.getElementById(id); if (e && d[id] && !e.value) { e.value = d[id]; e.dispatchEvent(new Event("change", { bubbles: true })); } });
     if (d.group) { var g = form.querySelector('input[name=group][value="' + String(d.group).replace(/"/g, "") + '"]'); if (g && !g.disabled) { g.checked = true; g.dispatchEvent(new Event("change", { bubbles: true })); } }
-    if (/[?&]cont=1(&|$)/.test(location.search)) { var r = document.querySelector('input[name=mkmode][value=reg]'); r.checked = true; mkPaint();
-      setTimeout(function(){ var h = document.querySelector("#regPart .reg-part-h"); if (h) h.scrollIntoView({ block: "start" }); }, 300); } };
+    if (/[?&]cont=1(&|$)/.test(location.search) && !mkWait()) { var r = document.querySelector('input[name=mkmode][value=reg]'); r.checked = true; mkPaint();
+      setTimeout(function(){ var h = document.querySelector("#regPart .reg-part-h"); if (h) h.scrollIntoView({ block: "start" }); }, 300); }
+    if (window.mkWaitSet) window.mkWaitSet(); };
   function submitLead(){
     var v = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ""; };
     var groupEl = form.querySelector("input[name=group]:checked"), needGroup = !!MARATHON_CODE, ok = true;
@@ -1713,7 +1716,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       if (res && res.already) { try { sessionStorage.setItem("reg_already", JSON.stringify({ name: v("f-student-first") + " " + v("f-student-last"), event: mName, city: (MARATHON && MARATHON.city) || "", school: (MARATHON && MARATHON.school) || "" })); } catch (e) {}
         goTop(tyUrl("already=1")); return; }
       if (window.TELEM_GA) TELEM_GA("generate_lead", { form: "marathon" });
-      goTop(tyUrl("lead=1")); }).catch(function(){
+      goTop(tyUrl(mkWait() ? "lead=1&wait=1" : "lead=1")); }).catch(function(){
       btn.disabled = false; btn.textContent = "שליחת הפרטים";
       topError.textContent = "לא ניתן היה לשלוח את הטופס. נא לנסות שוב בעוד מספר רגעים, או לפנות אלינו בטלפון 052-9067101."; topError.style.display = "block"; });
   }
