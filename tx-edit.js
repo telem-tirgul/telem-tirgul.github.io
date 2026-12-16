@@ -7,7 +7,8 @@
    נטען רק ב-txedit=1 בתוך מסגרת (texts.js), ופועל רק אחרי הודעה ממערכת הניהול. */
 (function(){
   if (!window.TX || !TX.edit || window.parent === window || window.__txEdit) return; window.__txEdit = 1;
-  const OK_ORIGIN = (o) => o === "https://telem-admin.pages.dev" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // בדיקות מקומיות בלבד
+  const OK_ORIGIN = (o) => o === "https://telem-admin.pages.dev" || (LOCAL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
   const HIDE = TX.HIDE, esc = TX.esc;
   const N = (h) => String(h == null ? "" : h).replace(/ /g, " ").replace(/\s+/g, " ").replace(/\s*<br>\s*/g, "<br>").trim();
   const NP = (s) => String(s == null ? "" : s).replace(/\r/g, "").split("\n").map(l => l.replace(/\s+/g, " ").trim()).join("\n").trim();
