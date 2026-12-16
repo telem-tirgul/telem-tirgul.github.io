@@ -1,4 +1,4 @@
-/* תלם 5.19.100 – נוסחי הטפסים נערכים במערכת הניהול (⚙ ← נוסחי הטפסים; טבלאות form_texts / form_text_drafts, קובץ 88).
+/* תלם 5.19.100 (5.25.44 – העורך בקופסה, tx-edit.js) – נוסחי הטפסים נערכים במערכת הניהול (⚙ ← נוסחי הטפסים; טבלאות form_texts / form_text_drafts, קובץ 88).
    - כל טקסט קבוע בטופס מסומן data-t="מפתח". הנוסח שבקובץ = ברירת המחדל; נוסח שפורסם במערכת מוצג במקומו.
    - טקסט שנבנה בקוד (שם המרתון, סכום, תאריכים...) = תבנית: TX.def(מפתח, ברירת מחדל, שם, משבצות) ואז TX.t(מפתח, ערכים).
      בתבנית המשבצות כתובות {שם}, והקוד ממלא אותן. הפלט עטוף ב-<span data-tx> כדי שהעורך ידע שזה נערך.
@@ -146,7 +146,13 @@
   // TX.ready – הנוסח מהמסד הגיע (או שיש עותק שמור / תקלה / עברו 2 שניות). טקסט שנבנה בקוד מחכה לזה בכניסה הראשונה.
   var readyFn, done = false; TX.ready = new Promise(function(res){ readyFn = res; });
   var ready = function(){ if (!done) { done = true; readyFn(); } try { document.documentElement.classList.remove("tx-wait"); } catch(e) {} };
-  if (EDIT) { ready(); var em = null; try { em = JSON.parse(sessionStorage.getItem("telem_tx_edit_" + FORM) || "null"); } catch(e) {} if (em) set(em, false); return; }
+  // 5.25.44 (כל-37 I-3): הטופס בעורך נטען בקופסה (sandbox) – בלי sessionStorage משותף. הטיוטה מגיעה בכתובת (#txd=…), והעריכה – tx-edit.js
+  if (EDIT) { ready(); var em = null;
+    try { var hm = /[#&]txd=([^&]*)/.exec(location.hash); if (hm) em = JSON.parse(decodeURIComponent(hm[1])); } catch(e) {}
+    if (!em) try { em = JSON.parse(sessionStorage.getItem("telem_tx_edit_" + FORM) || "null"); } catch(e) {}
+    if (em && typeof em === "object") set(em, false);
+    if (window.parent !== window) try { var xs = document.createElement("script"); xs.src = "tx-edit.js?v=5.25.44"; (document.head || document.documentElement).appendChild(xs); } catch(e) {}
+    return; }
   var cached = null; try { cached = JSON.parse(localStorage.getItem(LS) || "null"); } catch(e) {}
   if (cached) set(cached, false);   // נועה 7.11: מציגים רק אחרי הנוסח מהמסד (או 1.2 שניות) – בלי קפיצה
   setTimeout(ready, 1200);
