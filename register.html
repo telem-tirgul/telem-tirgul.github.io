@@ -1577,7 +1577,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (PERS) { persPaint(); return; }
     if (TRIAL) { trialPaint(); return; }
     var amount = getAmount();
-    if (amount != null) amountDisplay.textContent = "₪" + amount.toFixed(2); else amountDisplay.innerHTML = RH("r.amount_none", "יש לבחור עיר ומסלול", "במקום הסכום – כשעוד לא נבחר מסלול");
+    if (amount != null) amountDisplay.textContent = "₪" + amount.toFixed(2); else amountDisplay.innerHTML = cityEl.value ? RH("r.amount_none_track", "יש לבחור מסלול", "במקום הסכום – כשהעיר כבר נבחרה (או נקבעה בקישור) ועוד לא נבחר מסלול") : RH("r.amount_none", "יש לבחור עיר ומסלול", "במקום הסכום – כשעוד לא נבחר מסלול");   // נועה 18.12: כשהעיר כבר ידועה – לא מבקשים לבחור עיר
     amountDisplay.classList.toggle("ph", amount == null);   // 5.19.84: כמו במרתון – הודעה במקום סכום בכתב קטן
 
     // פירוט קצר של מה שמרכיב את הסכום המיידי (חשוב לשקיפות, כי הוא
