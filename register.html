@@ -535,7 +535,7 @@
   .disc-note{ background:#EEF6EF; border:1px solid #BFD9C4; color:#2F6B3D; border-radius:12px; padding:10px 14px; margin:0 0 14px; font-weight:600; font-size:15px; }
   .pers-notice{ margin:10px 0 0; font-size:14px; line-height:1.6; color:var(--ink, #2B2320); }   /* נועה 22.11: משפט להורה בלי תנאים */
 </style>
-<link rel="stylesheet" href="site-look.css?v=8"><script src="site-look.js?v=13"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
+<link rel="stylesheet" href="site-look.css?v=8"><script src="site-look.js?v=14"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
 <link rel="icon" type="image/png" href="favicon.png?v=1">
 </head>
 <body>
@@ -1855,7 +1855,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     box.innerHTML = "";
     // נועה 6.11: מתחת למסלולים, באותה מסגרת – * התשלום בעת ההרשמה, ** הרשמה עד ה-19 (רק מאמצע השנה – לפי החוק); ליד המחיר בכל מסלול – * / **
     var n1 = "", n2 = "";
-    if (tbl) { var fz = (Number(tbl.registrationFee) > 0 ? [{ amount: tbl.registrationFee, label: "דמי שיבוץ והרשמה" }] : []).concat(tbl.materialsFee ? [{ amount: tbl.materialsFee, label: "חומרי תרגול" }] : []);
+    if (tbl) { var fz = (Number(tbl.registrationFee) > 0 ? [{ amount: tbl.registrationFee, label: "דמי שיבוץ והרשמה", offset: !!jo.registration }] : []).concat(tbl.materialsFee ? [{ amount: tbl.materialsFee, label: "חומרי תרגול", offset: !!jo.materials }] : []);
       n1 = TELEM_TK({ key: "single", feesOnly: true, fees: fz }); var lj = lateJoinRule(city); n2 = lj && lj.apply === "first" && lateOn(lj, ilTodayISO())
         ? RH("r.trk_late", "הרשמה עד ה-{עד יום} לחודש – שכר לימוד חודשי מלא (ניתן יהיה להשלים את שיעורי התרגול החסרים בתיאום עמנו). הרשמה מ-{מיום} לחודש ואילך – {אחוז}% מהתשלום החודשי.", "מתחת למסלולים – הרשמה אחרי ה-20", { "עד יום": lj.from_day - 1, "מיום": lj.from_day, "אחוז": lj.percent }) : ""; }
     var sA = n1 ? "*" : "", sB = n2 ? "*" : "";   // נועה 6.11: כוכבית אחת – ליד המחיר ובכל אחת מהשורות
