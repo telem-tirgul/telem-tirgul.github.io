@@ -796,6 +796,7 @@
       <div id="materialsTermsNote" style="display:none;">
         <h4 data-t="t075">חומרי תרגול ועזרי לימוד דיגיטליים</h4>
         <p data-t="t076">חומרי התרגול ועזרי התרגול הדיגיטליים יסופקו ע"י חברת 'תלם' ו/או חברה אחרת שתיבחר מטעמה. עלות חומרי הלימוד ועזרי התרגול מקוזזת מעלות חודש יוני, כמפורט למעלה. תלמיד/ה שיבטל/תבטל את השתתפותו/ה לפני תחילת הפעילות - עלות חומרי הלימוד תקוזז באופן יחסי.</p>
+        <p data-t="t076b" style="display:none;">חומרי התרגול ועזרי התרגול הדיגיטליים יסופקו ע"י חברת 'תלם' ו/או חברה אחרת שתיבחר מטעמה. תלמיד/ה שיבטל/תבטל את השתתפותו/ה לפני תחילת הפעילות - עלות חומרי הלימוד תקוזז באופן יחסי.</p>
       </div>
     </div>
     <div class="consents-box">
@@ -1353,6 +1354,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   function updateTermsBox(){
     var cityTable = CONFIG.trackPricing[cityEl.value];
     materialsTermsNote.style.display = (cityTable && cityTable.materialsFee) ? "block" : "none";
+    // מנ-710 (נועה 20.12: "כן הכל"): חומרי תרגול בלי קיזוז ביוני – הפסקה בלי המשפט על הקיזוז
+    try { var mOff = !(cityTable && cityTable.materialsFee) || !!(juneOffset(cityEl.value) || {}).materials, a76 = materialsTermsNote.querySelector('[data-t="t076"]'), b76 = materialsTermsNote.querySelector('[data-t="t076b"]'); if (a76 && b76) { a76.style.display = mOff ? "" : "none"; b76.style.display = mOff ? "none" : ""; } } catch(e) {}
   }
 
   const subjectChoiceField = document.getElementById("field-subject-choice");
@@ -1991,7 +1994,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     JUNE = { on: !(x && x.june_offset === false), cities: (x && x.city_offsets && typeof x.city_offsets === "object") ? x.city_offsets : {}, known: !!(x && "june_offset" in x) };
     LATE_RULES = list.map(function(r){ return { city: typeof r.city === "string" ? r.city : "", from_day: Math.round(Number(r.from_day)), percent: Number(r.percent), apply: r.apply === "first" ? "first" : "last", start: typeof r.start === "string" ? r.start : "" }; })
       .filter(function(r){ return r.from_day >= 2 && r.from_day <= 31 && isFinite(r.percent) && r.percent >= 0 && r.percent <= 100; });
-    updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo();
+    updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); try { updateTermsBox(); } catch(e) {}
   }).catch(function(){});
   // תלם 5.19.48 (קובץ 68): טופס ההרשמה בעיר סגור - הודעה במקום הטופס (בתצוגה מקדימה מהמערכת - הטופס מוצג)
   var REG_OPEN = null;
