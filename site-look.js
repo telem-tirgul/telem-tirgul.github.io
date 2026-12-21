@@ -100,9 +100,10 @@
     if (document.querySelector(".wa-contact")) return;
     var old = document.querySelector("footer .contact") || document.querySelector(".card .contact") || document.querySelector(".contact");
     var host = old || document.querySelector("footer"); if (!host) return;
-    var t = form === "payment-failed" ? "שלום, ניסיתי לשלם והתשלום לא הושלם" : ("שלום, יש לי שאלה " + (MSG[form] || "")).trim();
+    // מנ-721 (נועה 21.12: "ההורים בפועל לוחצים ושולחים ומחכים שיחזרו אליהם… לבטל את הטקסט האוטומטי"): צ'אט ריק – חוץ מ"התשלום לא הושלם"
+    var t = form === "payment-failed" ? "שלום, ניסיתי לשלם והתשלום לא הושלם" : "";
     var box = document.createElement("div"); box.className = "wa-contact";
-    var a = document.createElement("a"); a.className = "wa-link"; a.target = "_blank"; a.rel = "noopener"; a.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(t);
+    var a = document.createElement("a"); a.className = "wa-link"; a.target = "_blank"; a.rel = "noopener"; a.href = "https://wa.me/" + WA + (t ? "?text=" + encodeURIComponent(t) : "");
     var FT = function(k, d, l){ var sp = document.createElement("span"); sp.innerHTML = window.TELEM_TXH(k, d, l, "תחתית העמוד"); return sp; };   // נועה 4.11: עריך
     a.appendChild(FT("foot.wa", "💬 וואטסאפ:", "תחתית – וואטסאפ")); a.appendChild(document.createTextNode(" ")); var n = document.createElement("bdi"); n.textContent = PHONE; a.appendChild(n);
     var m = document.createElement("a"); m.className = "wa-link wa-mail"; m.target = "_blank"; m.rel = "noopener"; m.href = "mailto:" + MAIL; m.appendChild(FT("foot.mail", "✉️ אימייל:", "תחתית – אימייל")); m.appendChild(document.createTextNode(" ")); var mb = document.createElement("bdi"); mb.textContent = MAIL; m.appendChild(mb);   // באותה בועה, כמו הוואטסאפ
