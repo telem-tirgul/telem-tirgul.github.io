@@ -830,19 +830,24 @@ function intMonthLi(city){
   if (!m || m.apply !== "first") return "<li>" + IH("i.first_month", "שכר הלימוד עבור חודש ההרשמה - שכר לימוד חודשי מלא (ניתן יהיה להשלים את שיעורי התרגול החסרים בתיאום עמנו).", "כרטיס המסלול – חודש ההרשמה") + "</li>";
   return "<li>" + IH("i.first_month_late", "שכר הלימוד עבור חודש ההרשמה - הרשמה עד ה-{יום אחרון} לחודש - שכר לימוד חודשי מלא (ניתן יהיה להשלים את שיעורי התרגול החסרים בתיאום עמנו). הרשמה מה-{מיום} לחודש ואילך - {אחוז}% מהתשלום החודשי.", "כרטיס המסלול – חודש ההרשמה (כשיש הנחה להצטרפות מאוחרת)", { "יום אחרון": m.from_day - 1, "מיום": m.from_day, "אחוז": m.percent }) + "</li>";
 }
+  // מנ-714 (בדיקה בלתי תלויה 21.12): בלי מחירים / חוקי חיוב מהשרת – לא מציגים ולא שולחים לפי ערכים ישנים שכתובים בקוד (472, קיזוז ברירת מחדל)
+var LOADQ = { p: false, r: false, bad: false };
+function loadBad(){ LOADQ.bad = true; var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "לא הצלחנו לטעון את המחירים והתנאים העדכניים. נא לרענן את הדף ולנסות שוב."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
+function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
 (window.TELEM_HOLD || function(p){ return p; })(callSupabase("billing_rules_public", null)).then(function(x){
+  if (!x || typeof x !== "object") { loadBad(); return; } LOADQ.r = true;
   var list = x && Array.isArray(x.late_join) ? x.late_join : [];
   JUNE = { on: !(x && x.june_offset === false), cities: (x && x.city_offsets && typeof x.city_offsets === "object") ? x.city_offsets : {} };
   LATE_RULES = list.map(function(r){ return { city: typeof r.city === "string" ? r.city : "", from_day: Math.round(Number(r.from_day)), percent: Number(r.percent), apply: r.apply === "first" ? "first" : "last" }; })
     .filter(function(r){ return r.from_day >= 2 && r.from_day <= 31 && isFinite(r.percent) && r.percent >= 0 && r.percent <= 100; });
   renderTracks();
-}).catch(function(){});
+}).catch(function(){ loadBad(); });
 // מחירים מהמערכת (נערכים במערכת הניהול). אם אין חיבור - נשארים המחירים שכתובים למעלה.
 (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
-  if (!all || typeof all !== "object") return;
+  if (!all || typeof all !== "object") { loadBad(); return; } LOADQ.p = true;
   Object.keys(all).forEach(function(c){ const x = all[c]; if (!x || !x.single || x.single.early == null) return; CONFIG.trackPricing[c] = Object.assign({}, CONFIG.trackPricing[c] || {}, x); });   /* 5.25.71 (מנ-709): דמי שיבוץ 0 / חומרי תרגול ריק (צ'קבוקס משותף לשני הטפסים) – בלי השורה */
   INT_OPEN = all; renderTracks(); intClosedCheck();
-}).catch(function(){});
+}).catch(function(){ loadBad(); });
 // תלם 5.19.48 (קובץ 68): טופס ההתעניינות סגור - הודעה במקום הטופס
 var INT_OPEN = null;
 function intClosedCheck(){
@@ -900,6 +905,7 @@ setTimeout(hakLoad, 0);
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 $("intForm").addEventListener("submit", function(e){
   e.preventDefault();
+  if (!loadOk()) { loadBad(); const lb = $("loadBad"); if (lb && lb.scrollIntoView) lb.scrollIntoView({ block: "center" }); return; }
   let ok = true; const bad = (id, b) => { $(id).classList.toggle("invalid", b); if (b) ok = false; };
   const city = $("f-city").value, ph = digits($("f-pphone").value), sph = digits($("f-sphone").value), em = $("f-email").value.trim();
   bad("field-city", !city); bad("field-sfirst", !$("f-sfirst").value.trim()); bad("field-slast", !$("f-slast").value.trim()); bad("field-pfirst", !$("f-pfirst").value.trim());

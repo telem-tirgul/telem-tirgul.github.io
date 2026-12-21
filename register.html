@@ -1976,8 +1976,13 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     [["grpHint2", !one], ["grpHint1", one], ["grpErr2", !one], ["grpErr1", one]].forEach(function(x){ var e = document.getElementById(x[0]); if (e) e.hidden = !x[1] || !GRP.api; }); }
   function grpPicked(){ var fs = document.getElementById("groupsFs"); return fs && !fs.hidden && GRP.api ? GRP.api.picked().map(function(x){ return Object.assign(x, { city: GRP.city }); }) : null; }
   cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);
+  // מנ-714 (בדיקה בלתי תלויה 21.12): בלי מחירים / חוקי חיוב מהשרת – לא מציגים ולא שולחים לפי ערכים ישנים שכתובים בקוד (472, קיזוז ברירת מחדל)
+  var LOADQ = { p: false, r: false, bad: false };
+  function loadBad(){ LOADQ.bad = true; var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "לא הצלחנו לטעון את המחירים והתנאים העדכניים. נא לרענן את הדף ולנסות שוב."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
+  function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
-    if (!all || typeof all !== "object") return;
+    if (!all || typeof all !== "object") { loadBad(); return; }
+    LOADQ.p = true;
     Object.keys(all).forEach(function(c){
       var x = all[c] && typeof all[c] === "object" ? cleanPrices(all[c]) : null;
       if (!x || !x.single || x.single.early == null || x.registrationFee == null) return;
@@ -1987,15 +1992,16 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); updateTermsBox();
     REG_OPEN = all; regClosedCheck();
     GRP.prices = all; grpUpdate();
-  }).catch(function(){});
+  }).catch(function(){ loadBad(); });
   // 5.19.57: חוקי חיוב לטופס (שיחת התשלומים: billing_rules_public). אין פונקציה / שגיאה = אין חוק (חודש מלא).
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("billing_rules_public", null)).then(function(x){
+    if (!x || typeof x !== "object") { loadBad(); return; } LOADQ.r = true;
     var list = x && Array.isArray(x.late_join) ? x.late_join : [];
     JUNE = { on: !(x && x.june_offset === false), cities: (x && x.city_offsets && typeof x.city_offsets === "object") ? x.city_offsets : {}, known: !!(x && "june_offset" in x) };
     LATE_RULES = list.map(function(r){ return { city: typeof r.city === "string" ? r.city : "", from_day: Math.round(Number(r.from_day)), percent: Number(r.percent), apply: r.apply === "first" ? "first" : "last", start: typeof r.start === "string" ? r.start : "" }; })
       .filter(function(r){ return r.from_day >= 2 && r.from_day <= 31 && isFinite(r.percent) && r.percent >= 0 && r.percent <= 100; });
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); try { updateTermsBox(); } catch(e) {}
-  }).catch(function(){});
+  }).catch(function(){ loadBad(); });
   // תלם 5.19.48 (קובץ 68): טופס ההרשמה בעיר סגור - הודעה במקום הטופס (בתצוגה מקדימה מהמערכת - הטופס מוצג)
   var REG_OPEN = null;
   function regClosedCheck(){
@@ -2122,6 +2128,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   }
   form.addEventListener("submit", function(e){
     e.preventDefault();
+    if (!loadOk()) { loadBad(); var lb = document.getElementById("loadBad"); if (lb && lb.scrollIntoView) lb.scrollIntoView({ block: "center" }); if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
 
     const studentFirst = document.getElementById("f-student-first").value.trim();
     const studentLast = document.getElementById("f-student-last").value.trim();
