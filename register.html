@@ -1978,7 +1978,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);
   // מנ-714 (בדיקה בלתי תלויה 21.12): בלי מחירים / חוקי חיוב מהשרת – לא מציגים ולא שולחים לפי ערכים ישנים שכתובים בקוד (472, קיזוז ברירת מחדל)
   var LOADQ = { p: false, r: false, bad: false };
-  function loadBad(){ LOADQ.bad = true; var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "לא הצלחנו לטעון את המחירים והתנאים העדכניים. נא לרענן את הדף ולנסות שוב."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
+  function loadBad(){ LOADQ.bad = true; var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "טעינת המחירים והתנאים העדכניים לא הושלמה. נא לרענן את הדף ולנסות שנית."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
   function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
     if (!all || typeof all !== "object") { loadBad(); return; }
