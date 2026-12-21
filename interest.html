@@ -779,7 +779,7 @@ function renderTracks(){
     // את-37 (נועה 23.10): כרטיס מסלול כמו באתר (TELEM_TK ב-site-look.js). כמה מסלולים – כל אחד נפתח בלחיצה; מסלול אחד – פתוח
     if (window.TELEM_TK) {
       const J = JUNE || { on: true, cities: {} }, cc = J.cities[city], mat = Number(cityT && cityT.materialsFee || 0);
-      const rg = Number(cityT && cityT.registrationFee || 0); let om, orr; if (!J.on) { om = false; orr = false; } else if (cc && typeof cc === "object") { om = !!cc.materials && mat > 0; orr = !!cc.registration && rg > 0; } else { om = mat > 0; orr = !om && rg > 0; }
+      const rg = Number(cityT && cityT.registrationFee || 0); let om, orr; if (!J.on) { om = false; orr = false; } else if (cc && typeof cc === "object") { om = !!cc.materials && mat > 0; orr = !!cc.registration && rg > 0; } else { om = false; orr = false; }   /* מנ-716 (תש-226): אין הגדרה לעיר = אין קיזוז */
       const fees = cityT ? (rg > 0 ? [{ amount: cityT.registrationFee, label: "דמי שיבוץ והרשמה", offset: orr }] : []).concat(mat ? [{ amount: mat, label: "חומרי תרגול ועזרי לימוד דיגיטליים", offset: om }] : []) : [];
       const monthLi = "";   // נועה 6.11: בלי שורת "שכר הלימוד עבור חודש ההרשמה" (חישוב לפי ה-20) בהתעניינות
       const one = tracks.length === 1, w = document.createElement("div");
@@ -820,7 +820,7 @@ var LATE_RULES = [], JUNE = { on: true, cities: {} };
 // 5.19.58: מה מקוזז ביוני - לפי מסך חוקי החיוב (june_offset + city_offsets); ברירת מחדל: חומרי תרגול, ואם אין - דמי הרשמה
 function intFeesLi(city, t){
   var J = JUNE || { on: true, cities: {} }, c = J.cities[city], mat = Number(t.materialsFee || 0), m, r, jt = ' - סכום זה יקוזז מתשלום חודש יוני.';
-  var rg = Number(t.registrationFee || 0); if (!J.on) { m = false; r = false; } else if (c && typeof c === "object") { m = !!c.materials && mat > 0; r = !!c.registration && rg > 0; } else { m = mat > 0; r = !m && rg > 0; }
+  var rg = Number(t.registrationFee || 0); if (!J.on) { m = false; r = false; } else if (c && typeof c === "object") { m = !!c.materials && mat > 0; r = !!c.registration && rg > 0; } else { m = false; r = false; }   /* מנ-716 (תש-226): אין הגדרה לעיר = אין קיזוז */
   return (rg > 0 ? '<li><b>' + t.registrationFee + ' ₪</b> דמי שיבוץ והרשמה' + (r ? jt : '') + '</li>' : '') + (mat ? '<li><b>' + mat + ' ₪</b> חומרי תרגול ועזרי לימוד דיגיטליים' + (m ? jt : '') + '</li>' : '');
 }
 // נועה 4.11: טקסט שנבנה בקוד – עריך מ"נוסחי הטפסים"

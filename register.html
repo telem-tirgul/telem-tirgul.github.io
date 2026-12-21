@@ -1660,7 +1660,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var t = CONFIG.trackPricing[city] || {}, mat = Number(t.materialsFee || 0), reg = Number(t.registrationFee || 0);
     if (!JUNE.on) return { materials: false, registration: false, sum: 0 };
     var c = JUNE.cities[city], m, r;
-    if (c && typeof c === "object") { m = !!c.materials && mat > 0; r = !!c.registration && reg > 0; } else { m = mat > 0; r = !m && reg > 0; }
+    if (c && typeof c === "object") { m = !!c.materials && mat > 0; r = !!c.registration && reg > 0; } else { m = false; r = false; }   /* מנ-716 (תש-226): אין הגדרה לעיר = אין קיזוז */
     return { materials: m, registration: r, sum: (m ? mat : 0) + (r ? reg : 0) };
   }
   // נועה 6.11: החוק חל רק מתאריך בשנת הלימודים (start = "MM-DD", ברירת מחדל 15.11); ינואר–אוגוסט – תמיד
