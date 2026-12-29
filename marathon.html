@@ -1922,7 +1922,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       marathon_code: MARATHON_CODE,
       session_id: sessionId,
       hakbatsa: hakbatsa || null,
-      student: { first_name: studentFirst, last_name: studentLast, phone: studentPhone, school: school, grade: grade },
+      student: { first_name: studentFirst, last_name: studentLast, phone: studentPhone, school: school, grade: grade,
+        math_level: hakbatsa || null },   // נועה 29.12: ההקבצה גם לכרטיס – "רמה מתמטיקה" (ריק – מתמלא; שונה – הצעה בהתראה)
       parent: { first_name: parentFirst, last_name: parentLast, phone: phone, email: email }
     };
     if (MREG) payload.reg_code = MREG;   // תש-102: לאותו כרטיס, עם ההנחה
