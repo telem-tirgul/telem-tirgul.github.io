@@ -635,7 +635,7 @@
       <div class="row">
         <div class="field" id="field-grade"><label for="f-grade">שכבת לימוד <span class="req">*</span></label><select id="f-grade" required><option value="" disabled selected>בחירת שכבה</option></select><div class="error-msg">שדה חובה</div></div>
         <div class="field" id="field-student-phone"><label for="f-student-phone">נייד תלמיד/ה</label><input type="tel" id="f-student-phone" inputmode="numeric" maxlength="10" placeholder="05XXXXXXXX" autocomplete="tel"><div class="error-msg">יש להזין 10 ספרות</div></div>
-        <div class="field" id="field-level" hidden><label for="f-level">הקבצה <span class="req">*</span></label><input type="text" id="f-level" maxlength="40" autocomplete="off"><div class="error-msg">שדה חובה</div></div>
+        <div class="field" id="field-level" hidden><label for="f-level">הקבצה <span class="req">*</span></label><select id="f-level" required><option value="" disabled selected>בחירת הקבצה</option></select><div class="error-msg">שדה חובה</div></div>
       </div>
       <div class="field" id="field-school"><label for="f-school">בית ספר <span class="req">*</span></label><input type="text" id="f-school" maxlength="60" autocomplete="off" required><div class="error-msg">שדה חובה</div></div>
     </fieldset>
@@ -714,6 +714,17 @@
     $("fsSubj").hidden = !ch("subject") || both;
     if (ch("subject") && !both) { const list = subs.length ? subs : ["מתמטיקה", "אנגלית"], cur = val("subj"); $("subjOpts").innerHTML = list.map((s) => opt("subj", s, s)).join("");
       const r = form.querySelector(`input[name="subj"][value="${cur}"]`); if (r) r.checked = true; } }
+  // נועה 29.12: ההקבצה היא של המתמטיקה בבית הספר, לא של הקורס – הרשימה של בית הספר (מסך "בתי ספר"), אחרת הרשימה הרגילה; נשמרת ב"רמה מתמטיקה" בכרטיס
+  const HAK_DEFAULT = ["עוד אין הקבצות", "הקבצה א'", "הקבצה ב'", "הקבצה ג'", '3 יח"ל', '4 יח"ל', '5 יח"ל'];
+  const hakOn = () => ch("level") && ($("fsSubj").hidden || val("subj") !== "אנגלית");
+  let hakReq = 0;
+  function hakShow(){ $("field-level").hidden = !hakOn(); }
+  function hakFill(list){ const el = $("f-level"), cur = el.value; el.innerHTML = '<option value="" disabled selected>בחירת הקבצה</option>' + list.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+    if (list.includes(cur)) el.value = cur; }
+  function hakLoad(){ const sc = $("f-school").value.trim(), n = ++hakReq; if (!ch("level")) return;
+    if (!sc) return hakFill(HAK_DEFAULT);
+    rpc("school_hakbatsa_public", { p_city: C.city || "", p_school: sc }).then((r) => { const o = r && Array.isArray(r.options) ? r.options.filter((x) => x && String(x).trim()) : [];
+      if (n === hakReq) hakFill(o.length ? o : HAK_DEFAULT); }).catch(() => { if (n === hakReq) hakFill(HAK_DEFAULT); }); }
   function render(){
     document.title = (C.name || "קורס") + " - הרשמה - תלם"; $("crsSub").textContent = "טופס הרשמה – " + (C.name || "");
     $("crsName").textContent = C.name || ""; const tx = C.texts || {};
@@ -728,13 +739,12 @@
     if (ch("group")) $("groupOpts").innerHTML = (C.groups || []).map((g) => { const md = g.meeting_dates || [], dws = [...new Set(md.map((d) => "אבגדהו"[new Date(d + "T12:00:00").getDay()]).filter(Boolean))];
       const when = md.length > 4 ? `${dws.map((x) => x + "'").join(" ")} · ${md.length} מפגשים · ${dm(md[0])}–${dm(md[md.length - 1])}` : md.length ? md.map(dm).join(", ") : (g.day ? "יום " + g.day + "'" : "");
       const full = g.seats_left === 0; return opt("group", g.id, esc(when + (g.time_label ? " · " + g.time_label : "")), esc(g.location || ""), full ? "הקבוצה מלאה" : (g.seats_left != null ? g.seats_left + " מקומות פנויים" : ""), full); }).join("") || '<div class="hint">עוד אין קבוצות – הצוות ישבץ אחרי ההרשמה.</div>';
-    $("field-level").hidden = !ch("level");
     const pms = (C.pay_modes || []).filter((k) => PM[k] && !(CREDIT.includes(k) && CREDIT_OFF));   /* 224: "💳 אשראי בטפסים" ← קורסים חדשים כבוי – בלי אשראי */ $("pmOpts").innerHTML = pms.map((k, i) => `<label class="pm-opt"><input type="radio" name="paymode" value="${k}"${pms.length === 1 ? " checked" : ""}><span><b>${PM[k][0]}</b><small>${PM[k][1]}</small></span></label>`).join("")
       + '<div class="field" id="instBox" hidden><label for="f-inst">מספר התשלומים</label><select id="f-inst"></select></div><div class="hint" id="moNote" hidden></div>';
     paintPm();
     $("termsBox").innerHTML = tx.terms ? esc(tx.terms).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("") : "<p>תנאי ההתקשרות של תלם – המרכז לשיעורי תרגול.</p>";
-    form.addEventListener("change", (e) => { if (e.target.name === "prod") paintAmount(); if (e.target.name === "paymode") paintPm(); const f = e.target.closest(".field, .pay-method"); if (f) f.classList.remove("invalid"); });
-    paintAmount(); $("crsLoading").hidden = true;
+    form.addEventListener("change", (e) => { if (e.target.name === "prod") paintAmount(); if (e.target.name === "prod" || e.target.name === "subj") hakShow(); if (e.target.id === "f-school") hakLoad(); if (e.target.name === "paymode") paintPm(); const f = e.target.closest(".field, .pay-method"); if (f) f.classList.remove("invalid"); });
+    paintAmount(); hakShow(); hakLoad(); $("crsLoading").hidden = true;
     if (!C.reg_open && !PREVIEW) { $("crsClosed").hidden = false; return; }
     form.hidden = false; window.TELEM_GA && TELEM_GA("form_start", { form: "course" });
   }
@@ -823,7 +833,7 @@
         topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; }); }
   const bad = (id, on) => { const f = $(id); if (f) f.classList.toggle("invalid", !!on); return !!on; };
   const ERR = { "no open course": "ההרשמה לקורס סגורה.", "group full": "הקבוצה שנבחרה התמלאה. נא לבחור קבוצה אחרת.", "invalid group": "נא לבחור קבוצה.", "invalid product": "נא לבחור אפשרות.",
-    "subject required": "נא לבחור מקצוע.", "missing hakbatsa": "נא למלא הקבצה.", "invalid phone": "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.", "too many attempts": "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.",
+    "subject required": "נא לבחור מקצוע.", "missing hakbatsa": "נא לבחור הקבצה.", "invalid phone": "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.", "too many attempts": "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.",
     "pay mode": "נא לבחור אופן תשלום.", "invalid installments": "מספר התשלומים לא תקין.", "bot_check": "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה." };
   form.addEventListener("submit", (e) => { e.preventDefault(); topError.style.display = "none";
     if (pendingPay) { goToPayment(pendingPay.id, pendingPay.secret); return; }
@@ -834,7 +844,7 @@
     no = bad("field-parent-first", !v("f-parent-first")) || no; no = bad("field-parent-last", !v("f-parent-last")) || no; no = bad("field-phone", !ph(v("f-phone"))) || no;
     no = bad("field-email", !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("f-email"))) || no;
     if (ch("product")) no = bad("field-prod", !val("prod")) || no; if (!$("fsSubj").hidden) no = bad("field-subj", !val("subj")) || no;
-    if (ch("group") && form.querySelector('input[name="group"]')) no = bad("field-group", !val("group")) || no; if (ch("level")) no = bad("field-level", !v("f-level")) || no;
+    if (ch("group") && form.querySelector('input[name="group"]')) no = bad("field-group", !val("group")) || no; if (hakOn()) no = bad("field-level", !v("f-level")) || no;
     no = bad("field-paymode", !val("paymode")) || no; no = bad("field-terms-consent", !$("f-terms-consent").checked) || no; no = bad("field-consent", !$("f-consent").checked) || no;
     const sig = signatureImage(); if (!sig) { $("sigError").textContent = "יש לחתום כדי להמשיך."; no = true; }
     if (no) { topError.textContent = "נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב."; topError.style.display = "block"; topError.scrollIntoView({ behavior: "smooth", block: "center" }); window.TELEM_GA && TELEM_GA("form_error", { form: "course", reason: "fields" }); return; }
@@ -842,9 +852,9 @@
     const summary = { kind: "course", city: C.city || "", school: v("f-school"), name: v("f-student-first") + " " + v("f-student-last"), event: C.name, track: p ? p.label : "", amount: sum };
     if (PREVIEW) { try { sessionStorage.setItem("reg_summary", JSON.stringify(summary)); } catch (er) {} location.href = tyUrl("preview=1"); return; }
     submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
-    const payload = { course_code: CODE, product_id: p ? p.id : null, subject: val("subj") || null, session_id: val("group") ? Number(val("group")) : null, level: v("f-level") || null,
+    const payload = { course_code: CODE, product_id: p ? p.id : null, subject: val("subj") || null, session_id: val("group") ? Number(val("group")) : null, level: hakOn() ? v("f-level") || null : null,
       pay_mode: pm, installments: pm === "installments" ? Number($("f-inst").value) || 1 : null, paid_before: pm === "paid_before", terms_accepted: true, details_confirmed: true, signature: sig, website: $("f-website").value, city: C.city || "",
-      student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone").replace(/\D/g, ""), school: v("f-school"), grade: v("f-grade") },
+      student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone").replace(/\D/g, ""), school: v("f-school"), grade: v("f-grade"), math_level: hakOn() ? v("f-level") || null : null },
       parent: { first_name: v("f-parent-first"), last_name: v("f-parent-last"), phone: v("f-phone").replace(/\D/g, ""), email: v("f-email") } };
     submitPayload("course", payload).then((r) => { try { sessionStorage.setItem("reg_summary", JSON.stringify(Object.assign(summary, { amount: r && r.amount != null ? r.amount : sum }))); } catch (er) {}
       window.TELEM_GA && TELEM_GA("sign_up", { form: "course" });
