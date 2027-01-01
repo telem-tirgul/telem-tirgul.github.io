@@ -821,9 +821,15 @@
   // 3ב/3ג: מעבר לתשלום באיקרדיט (כמו במרתון). הדפדפן שולח רק מספר הזמנה + סוד; הסכום נקבע בשרת (icredit-pay).
   // אם פתיחת עמוד התשלום נכשלה – ההרשמה כבר שמורה; לחיצה נוספת רק פותחת שוב את עמוד התשלום.
   function safePayUrl(u){ try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch (e) { return null; } }
-  let pendingPay = null;
+  let pendingPay = null, paySent = "";
+  // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
+  function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
+    .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
+  // חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
+  window.addEventListener("pageshow", (e) => { if (e.persisted && pendingPay) { submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; } });
   function goToPayment(orderId, secret){ const s = CONFIG.supabase;
     pendingPay = { kind: "course", id: String(orderId), secret: secret }; window.TELEM_GA && TELEM_GA("begin_checkout", { form: "course" });
+    try { sessionStorage.setItem("pay_pending", JSON.stringify(pendingPay)); sessionStorage.setItem("reg_form_url", location.href); } catch (er) {}   // "לנסות שוב" בדף "התשלום לא הושלם" – לתשלום הזה
     submitBtn.disabled = true; submitBtn.textContent = "מעבר לתשלום…";
     return fetch(s.url + "/functions/v1/icredit-pay", { method: "POST", headers: { "Content-Type": "application/json", "apikey": s.anonKey }, body: JSON.stringify(pendingPay) })
       .then((r) => r.json().then((b) => { if (!r.ok || !b || !b.url) throw new Error((b && b.error) || "HTTP " + r.status); return b; }))
@@ -836,7 +842,7 @@
     "subject required": "נא לבחור מקצוע.", "missing hakbatsa": "נא לבחור הקבצה.", "invalid phone": "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.", "too many attempts": "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.",
     "pay mode": "נא לבחור אופן תשלום.", "invalid installments": "מספר התשלומים לא תקין.", "bot_check": "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה." };
   form.addEventListener("submit", (e) => { e.preventDefault(); topError.style.display = "none";
-    if (pendingPay) { goToPayment(pendingPay.id, pendingPay.secret); return; }
+    if (pendingPay && paySnap() === paySent) { goToPayment(pendingPay.id, pendingPay.secret); return; }
     const v = (id) => $(id).value.trim(), ph = (t) => /^0\d{8,9}$/.test(t.replace(/\D/g, ""));
     let no = false;
     no = bad("field-student-first", !v("f-student-first")) || no; no = bad("field-student-last", !v("f-student-last")) || no; no = bad("field-grade", !v("f-grade")) || no;
@@ -851,7 +857,7 @@
     const p = mainProd(), pm = val("paymode"), sum = items().reduce((a, x) => a + x.price, 0);
     const summary = { kind: "course", city: C.city || "", school: v("f-school"), name: v("f-student-first") + " " + v("f-student-last"), event: C.name, track: p ? p.label : "", amount: sum };
     if (PREVIEW) { try { sessionStorage.setItem("reg_summary", JSON.stringify(summary)); } catch (er) {} location.href = tyUrl("preview=1"); return; }
-    submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
+    pendingPay = null; paySent = paySnap(); submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
     const payload = { course_code: CODE, product_id: p ? p.id : null, subject: val("subj") || null, session_id: val("group") ? Number(val("group")) : null, level: hakOn() ? v("f-level") || null : null,
       pay_mode: pm, installments: pm === "installments" ? Number($("f-inst").value) || 1 : null, paid_before: pm === "paid_before", terms_accepted: true, details_confirmed: true, signature: sig, website: $("f-website").value, city: C.city || "",
       student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone").replace(/\D/g, ""), school: v("f-school"), grade: v("f-grade"), math_level: hakOn() ? v("f-level") || null : null },

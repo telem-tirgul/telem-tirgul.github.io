@@ -1006,6 +1006,9 @@ function showQuick(d, sent){
       .catch(function(){ $("qErr").hidden = false; $("qErr").textContent = "לא ניתן היה לפתוח את עמוד התשלום. יש לנסות שוב, ואם הבעיה חוזרת – להתקשר: 052-9067101"; btn.disabled = false; btn.textContent = "לנסות שוב ←"; });
   };
 }
+// חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
+window.addEventListener("pageshow", function(e){ if (!e.persisted) return; var q = $("qGo"), p = submitBtn;
+  if (q && q.disabled) { q.disabled = false; q.textContent = "מעבר חוזר לתשלום ←"; } if (p && p.disabled && /^מעביר|^מעבר/.test(p.textContent.trim())) { p.disabled = false; p.textContent = "מעבר חוזר לתשלום"; } });
 function goToPayment(){
   const s = CONFIG.supabase, p = { kind: "pay_link", id: CODE };
   try { sessionStorage.setItem("pay_pending", JSON.stringify(p)); sessionStorage.setItem("reg_form_url", location.href);

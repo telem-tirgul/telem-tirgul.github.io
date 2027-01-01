@@ -2223,7 +2223,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (!valid) { if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
     if (window.TELEM_OK) TELEM_OK();
 
-    if (pendingPay) { goToPayment(pendingPay.kind, pendingPay.id, pendingPay.secret); return; }
+    if (pendingPay && (ONE_SEND || paySnap() === paySent)) { goToPayment(pendingPay.kind, pendingPay.id, pendingPay.secret); return; }
+    pendingPay = null; paySent = paySnap();
     submitBtn.disabled = true;
     submitBtn.textContent = isPhonePay() ? "שולח…" : "מעבר לתשלום…";
 
@@ -2415,7 +2416,17 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // אם פתיחת עמוד התשלום נכשלה - ההרשמה כבר שמורה, ו"לנסות שוב" רק
   // פותח שוב את עמוד התשלום (לא שולח את הטופס פעם נוספת).
   // ----------------------------------------------------------------
-  var pendingPay = null;
+  var pendingPay = null, paySent = "", ONE_SEND = !!REG_CODE;
+  // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
+  function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
+    .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
+  // קישור אישי משמש לשליחה אחת – הפרטים ננעלים, והתשלום נשאר פתוח
+  function payLock(){ if (document.getElementById("payLockNote")) return;
+    [].forEach.call(document.querySelectorAll("form input, form select, form textarea, form canvas, form button"), function(x){ if (x !== submitBtn && !topError.contains(x)) { x.inert = true; x.setAttribute("aria-disabled", "true"); x.style.opacity = ".6"; } });
+    var d = document.createElement("div"); d.id = "payLockNote"; d.className = "hint"; d.setAttribute("role", "status"); d.style.cssText = "margin:0 0 10px;text-align:center;"; d.textContent = "ההרשמה נשמרה, והפרטים נעולים לשינוי. לתיקון פרטים: 052-9067101";
+    submitBtn.parentNode.insertBefore(d, submitBtn); }
+  // חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
+  window.addEventListener("pageshow", function(e){ if (e.persisted && pendingPay) { if (ONE_SEND) payLock(); submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; } });
   function goToPayment(kind, orderId, secret){
     pendingPay = { kind: kind, id: String(orderId), secret: secret };
     if (window.TELEM_GA) TELEM_GA("begin_checkout", { form: "register" });
@@ -2433,6 +2444,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         topError.textContent = "ההרשמה נשמרה, אך לא ניתן היה לפתוח את עמוד התשלום. נא ללחוץ שוב על הכפתור; אם התקלה חוזרת, נא לפנות אלינו.";
         topError.style.display = "block";
         topError.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (ONE_SEND) payLock();
         submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום";
       });
   }
