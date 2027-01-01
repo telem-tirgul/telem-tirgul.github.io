@@ -169,8 +169,10 @@
     ["ty.lead_cta_s", "נותר להשלים את ההרשמה ואת התשלום", "רק פרטים (מרתון) – טקסט התיבה", {}, []],
     ["ty.lead_cta_btn", "להשלמת ההרשמה ←", "רק פרטים (מרתון) – כפתור", {}, []],
     ["ty.wait_lead", "נרשמתם לרשימת ההמתנה. אם יתפנה מקום בקבוצה – נחזור אליכם.", "רשימת המתנה (מרתון, קבוצה מלאה) – שורה מתחת לכותרת (5.25.43)", {}, []],
+    ["ty.al_lead_course", "הפרטים כבר שמורים אצלנו, ואין צורך לשלוח את הטופס פעם נוספת.", "הפרטים כבר אצלנו (קורס) – שורה מתחת לכותרת", {}, []],
     ["ty.row_name", "שם התלמיד/ה", "פרטים – שם", {}, []],
     ["ty.row_mar", "מרתון", "פרטים – מרתון", {}, []],
+    ["ty.row_course", "קורס", "פרטים – קורס", {}, []],
     ["ty.row_track", "מסלול", "פרטים – מסלול", {}, []],
     ["ty.row_subj", "מקצוע", "פרטים – מקצוע", {}, []],
     ["ty.row_due", "סכום לתשלום", "פרטים – סכום (לא שולם)", {}, []],
@@ -220,8 +222,8 @@
     if ((/[?&]already=1/.test(location.search) && !TY_EDIT) || (TY_EDIT && TYV === "already")) {
       var al = null; try { al = JSON.parse(sessionStorage.getItem("reg_already") || "null"); } catch (e) {} if (TY_EDIT) al = TY_SAMPLE;
       $("title").textContent = tyT("ty.al_title"); $("title").classList.add("ty-ok");
-      var ld = $("lead"); ld.innerHTML = al && al.kind === "course" ? "הפרטים כבר שמורים אצלנו, ואין צורך לשלוח את הטופס פעם נוספת." : tyH("ty.al_lead"); ld.hidden = false;   /* נועה 28.10 */
-      if (al && (al.name || al.event)) { if (al.name) row(tyT("ty.row_name"), al.name); if (al.event) row(al.kind === "course" ? "קורס" : tyT("ty.row_mar"), al.event); $("sumT").textContent = tyT("ty.sum_t"); $("sumT").hidden = false; box.hidden = false; }
+      var ld = $("lead"); ld.innerHTML = tyH((al && al.kind === "course") || /[?&]k=course/.test(location.search) ? "ty.al_lead_course" : "ty.al_lead"); ld.hidden = false;   /* נועה 28.10 */
+      if (al && (al.name || al.event)) { if (al.name) row(tyT("ty.row_name"), al.name); if (al.event) row(al.kind === "course" ? tyT("ty.row_course") : tyT("ty.row_mar"), al.event); $("sumT").textContent = tyT("ty.sum_t"); $("sumT").hidden = false; box.hidden = false; }
       document.title = "הפרטים כבר אצלנו - תלם"; return;
     }
     // נועה 28.10: טופס המרתון – "רק להשאיר פרטים". כותרת, וקריאה בולטת להשלמת ההרשמה (חוזרת לטופס ממולא)
@@ -276,7 +278,7 @@
     if (!waitPay && !preview) $("title").classList.add("ty-ok");
     if (!x) return;
     if (x.name) row(tyT("ty.row_name"), x.name);
-    if (x.event || x.track) row(x.event ? tyT("ty.row_mar") : tyT("ty.row_track"), x.event || x.track);
+    if (x.event || x.track) row(x.event ? tyT(x.kind === "course" ? "ty.row_course" : "ty.row_mar") : tyT("ty.row_track"), x.event || x.track);
     if (x.subject && String(x.track || "").indexOf(x.subject) < 0) row(tyT("ty.row_subj"), x.subject);   // נועה 6.11: המקצוע (אם יש)
     if (signed && x) x.amount = null;
     if (x.amount != null && !isNaN(x.amount)) row((pending || preview) && !(unpaid || /[?&]paid=1/.test(location.search) || (TY_EDIT && TYV === "phpaid")) ? tyT("ty.row_due") : tyT("ty.row_paid"), Number(x.amount).toLocaleString("he-IL", { maximumFractionDigits: 2 }) + " ₪", "amt");

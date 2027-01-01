@@ -88,10 +88,10 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       fetch("https://oulivucqbpmbavbavfvy.supabase.co/functions/v1/icredit-pay", {
         method: "POST", headers: { "Content-Type": "application/json", "apikey": "sb_publishable_M8wEF2-9fXMmX0U97nfENw_AfZw9wNz" }, body: JSON.stringify(p)
       }).then(function(r){ return r.json(); }).then(function(b){
-        var u = safePayUrl(b && b.url); if (u) location.href = u; else { free(); alertBox(); }
+        var u = safePayUrl(b && b.url); if (u) location.href = u; else { free(); alertBox(b && b.error); }
       }).catch(function(){ free(); alertBox(); });
     });
-    function alertBox(){ var d = document.createElement("p"); d.id = "payErr"; d.setAttribute("role", "alert"); d.textContent = "לא הצלחנו לפתוח את עמוד התשלום. נסו שוב בעוד רגע, או צרו איתנו קשר."; btn.parentNode.insertBefore(d, btn); }
+    function alertBox(m){ m = String(m || ""); var d = document.createElement("p"); d.id = "payErr"; d.setAttribute("role", "alert"); d.textContent = /not payable/.test(m) ? "לא ניתן לפתוח תשלום עבור ההרשמה הזו. ייתכן שהתשלום כבר התקבל. לבירור: 052-9067101" : /too many/.test(m) ? "נרשמו ניסיונות רבים מדי לפתוח את עמוד התשלום. נא לנסות שוב בעוד מספר דקות." : /payments closed|not configured/.test(m) ? "התשלום באשראי סגור כרגע. להסדרת התשלום: 052-9067101" : "לא ניתן היה לפתוח את עמוד התשלום. נא לנסות שוב בעוד רגע, או לפנות אלינו: 052-9067101"; btn.parentNode.insertBefore(d, btn); }
   })();
   </script>
 <script>/* נועה 6.11 (מהירות): "השכמה" של שרת התשלום בטעינת הדף – בלחיצה על "לתשלום" לא מחכים לו */

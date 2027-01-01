@@ -1003,12 +1003,14 @@ function showQuick(d, sent){
     fetch(s.url + "/functions/v1/icredit-pay", { method: "POST", headers: { "Content-Type": "application/json", "apikey": s.anonKey }, body: JSON.stringify(p) })
       .then(function(r){ return r.json().then(function(b){ if (!r.ok || !b || !b.url) throw new Error((b && b.error) || ("HTTP " + r.status)); return b; }); })
       .then(function(b){ var u = safePayUrl(b && b.url); if (!u) throw new Error("bad url"); location.href = u; })
-      .catch(function(){ $("qErr").hidden = false; $("qErr").textContent = "לא ניתן היה לפתוח את עמוד התשלום. יש לנסות שוב, ואם הבעיה חוזרת – להתקשר: 052-9067101"; btn.disabled = false; btn.textContent = "לנסות שוב ←"; });
+      .catch(function(err){ $("qErr").hidden = false; $("qErr").textContent = payErrTxt(err && err.message) || "לא ניתן היה לפתוח את עמוד התשלום. יש לנסות שוב, ואם הבעיה חוזרת – להתקשר: 052-9067101"; btn.disabled = false; btn.textContent = "לנסות שוב ←"; });
   };
 }
 // חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
 window.addEventListener("pageshow", function(e){ if (!e.persisted) return; var q = $("qGo"), p = submitBtn;
   if (q && q.disabled) { q.disabled = false; q.textContent = "מעבר חוזר לתשלום ←"; } if (p && p.disabled && /^מעביר|^מעבר/.test(p.textContent.trim())) { p.disabled = false; p.textContent = "מעבר חוזר לתשלום"; } });
+// למה עמוד התשלום לא נפתח (מנ-878); ריק – תקלה רגילה
+function payErrTxt(m){ m = String(m || ""); return /not payable/.test(m) ? "לא ניתן לפתוח את התשלום הזה. ייתכן שהתשלום כבר התקבל. לבירור: 052-9067101" : /too many/.test(m) ? "נרשמו ניסיונות רבים מדי לפתוח את עמוד התשלום. נא לנסות שוב בעוד מספר דקות." : /payments closed|not configured/.test(m) ? "התשלום באשראי סגור כרגע. להסדרת התשלום: 052-9067101" : ""; }
 function goToPayment(){
   const s = CONFIG.supabase, p = { kind: "pay_link", id: CODE };
   try { sessionStorage.setItem("pay_pending", JSON.stringify(p)); sessionStorage.setItem("reg_form_url", location.href);
@@ -1019,7 +1021,7 @@ function goToPayment(){
     .then(function(b){ var u = safePayUrl(b && b.url); if (!u) throw new Error("bad url"); location.href = u; })
     .catch(function(err){
       console.error("icredit-pay failed:", err);
-      topError.textContent = "הפרטים נשמרו, אבל לא ניתן היה לפתוח את עמוד התשלום. יש ללחוץ שוב על הכפתור, ואם הבעיה חוזרת – להתקשר: 052-9067101";
+      topError.textContent = payErrTxt(err && err.message) || "הפרטים נשמרו, אבל לא ניתן היה לפתוח את עמוד התשלום. יש ללחוץ שוב על הכפתור, ואם הבעיה חוזרת – להתקשר: 052-9067101";
       topError.style.display = "block"; submitBtn.disabled = false; submitBtn.textContent = "לנסות שוב לעבור לתשלום";
     });
 }
