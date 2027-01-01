@@ -532,7 +532,7 @@
     window.addEventListener("load", function(){ send(); if (window.ResizeObserver) new ResizeObserver(send).observe(document.body); setInterval(send, 1000); });
   })();
 </script>
-<link rel="stylesheet" href="site-look.css?v=8"><script src="site-look.js?v=16"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
+<link rel="stylesheet" href="site-look.css?v=9"><script src="site-look.js?v=16"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
 <link rel="icon" type="image/png" href="favicon.png?v=1">
 </head>
 <body>
@@ -817,6 +817,11 @@ $("tracksBox").addEventListener("change", (e) => { const r = e.target; if (!r ||
 if (P_MAR) (window.TELEM_HOLD || function(p){ return p; })(callSupabase("marathon_public", { p_code: P_MAR }, true).then(function(m){ if (m && m.name) { MAR = m; renderTracks(); } }).catch(function(){}));
 // 5.19.58: כמו בטופס ההרשמה - שכר הלימוד של חודש ההרשמה לפי חוק "הצטרפות מאוחרת" ממסך חוקי החיוב (billing_rules_public)
 var LATE_RULES = [], JUNE = { on: true, cities: {} };
+// 1.1.2027: כמו בטופס ההרשמה ובשרת – מהתאריך שבחוקי החיוב (no_materials_from) ועד יוני אין חומרי תרגול
+var NO_MAT = "";
+function noMatApply(){ if (!NO_MAT) return; var td; try { td = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch(e) { return; }
+  Object.keys(CONFIG.trackPricing).forEach(function(c){ var t = CONFIG.trackPricing[c]; if (!t || !t.materialsFee || !t.activityStartDate) return;
+    var st = td > t.activityStartDate ? td : t.activityStartDate, md = st.slice(5, 10); if (md >= NO_MAT && Number(md.slice(0, 2)) <= 6) t.materialsFee = 0; }); }
 // 5.19.58: מה מקוזז ביוני - לפי מסך חוקי החיוב (june_offset + city_offsets); ברירת מחדל: חומרי תרגול, ואם אין - דמי הרשמה
 function intFeesLi(city, t){
   var J = JUNE || { on: true, cities: {} }, c = J.cities[city], mat = Number(t.materialsFee || 0), m, r, jt = ' - סכום זה יקוזז מתשלום חודש יוני.';
@@ -838,6 +843,7 @@ function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
   if (!x || typeof x !== "object") { loadBad(); return; } LOADQ.r = true;
   var list = x && Array.isArray(x.late_join) ? x.late_join : [];
   JUNE = { on: !(x && x.june_offset === false), cities: (x && x.city_offsets && typeof x.city_offsets === "object") ? x.city_offsets : {} };
+  NO_MAT = x && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d)$/.test(x.no_materials_from || "") ? x.no_materials_from : ""; noMatApply();
   LATE_RULES = list.map(function(r){ return { city: typeof r.city === "string" ? r.city : "", from_day: Math.round(Number(r.from_day)), percent: Number(r.percent), apply: r.apply === "first" ? "first" : "last" }; })
     .filter(function(r){ return r.from_day >= 2 && r.from_day <= 31 && isFinite(r.percent) && r.percent >= 0 && r.percent <= 100; });
   renderTracks();
@@ -846,6 +852,7 @@ function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
 (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
   if (!all || typeof all !== "object") { loadBad(); return; } LOADQ.p = true;
   Object.keys(all).forEach(function(c){ const x = all[c]; if (!x || !x.single || x.single.early == null) return; CONFIG.trackPricing[c] = Object.assign({}, CONFIG.trackPricing[c] || {}, x); });   /* 5.25.71 (מנ-709): דמי שיבוץ 0 / חומרי תרגול ריק (צ'קבוקס משותף לשני הטפסים) – בלי השורה */
+  noMatApply();
   INT_OPEN = all; renderTracks(); intClosedCheck();
 }).catch(function(){ loadBad(); });
 // תלם 5.19.48 (קובץ 68): טופס ההתעניינות סגור - הודעה במקום הטופס

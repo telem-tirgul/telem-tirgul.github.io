@@ -131,7 +131,7 @@ html body details.tk > summary{ list-style:none; cursor:pointer; } html body det
 html body details.tk .tk-car{ margin-inline-start:auto; flex:none; width:26px; height:26px; border-radius:50%; background:rgba(255,255,255,.22) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14.5 6.5L9 12l5.5 5.5' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat; transition:transform .2s; }
 html body details.tk[open] .tk-car{ transform:rotate(-90deg); }
 
-html body select{ padding-inline-end:40px !important; text-overflow:ellipsis; }   /* טקסט ארוך לא עולה על החץ */
+html body select{ text-overflow:ellipsis; }
 
 /* את-37 – בטפסים בגרסה עדינה (נועה 23.10: "השם לא בצבע כזה בולט – רק המסגרת בצבע"): כותרת לבנה, הצבע רק בפס בצד, בשם ובמספר */
 html body .tk{ border-inline-start:5px solid var(--tc) !important; }
@@ -157,3 +157,11 @@ html.embed.tl-wait::after{ align-items:flex-start; padding-top:40px; }
 
 /* נועה 22.11: כפתורי בחירה ותיבות סימון בכל הטפסים – בורדו כהה (#5A1216, כמו הכותרות) – לא האדום #8B1E23 של קודם; המסגרת – כהה (בדף). בחירת המקצוע נשארת בצבע המסלול (כלל חזק יותר בדף) */
 input[type=radio], input[type=checkbox]{ accent-color:#5A1216; }
+
+/* 1.1.2027 – החץ ברשימות מימין, כמו בכל המערכות (קונספט-עיצוב סעיף 8) */
+html body select:not(#_):not(#__):not(#___){ background-position:right 12px center !important; padding-right:34px !important; padding-left:12px !important; }
+html body .field select:is(.locked, :disabled):not(#_):not(#__):not(#___):not(#____){ padding-right:12px !important; }   /* שדה נעול – בלי חץ, ולכן בלי רווח */
+/* חלון שאלה של הטופס (formAsk) */
+.ask-bg{ position:fixed; inset:0; z-index:9999; background:rgba(40,20,15,.45); display:flex; align-items:center; justify-content:center; padding:16px; }
+.ask-box{ background:#fff; border-radius:22px; padding:22px 20px; max-width:380px; width:100%; box-sizing:border-box; text-align:center; direction:rtl; } .ask-box p{ margin:0 0 16px; font-size:16px; line-height:1.5; color:#2B2320; }
+.ask-b{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; } .ask-b button{ font:inherit; font-weight:700; font-size:15px; min-height:44px; padding:0 18px; border-radius:999px; border:1.5px solid #5A1216; background:#fff; color:#5A1216; cursor:pointer; width:auto; } .ask-b .ask-ok{ background:#5A1216; color:#fff; }

@@ -535,7 +535,7 @@
   .disc-note{ background:#EEF6EF; border:1px solid #BFD9C4; color:#2F6B3D; border-radius:12px; padding:10px 14px; margin:0 0 14px; font-weight:600; font-size:15px; }
   .pers-notice{ margin:10px 0 0; font-size:14px; line-height:1.6; color:var(--ink, #2B2320); }   /* נועה 22.11: משפט להורה בלי תנאים */
 </style>
-<link rel="stylesheet" href="site-look.css?v=8"><script src="site-look.js?v=16"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
+<link rel="stylesheet" href="site-look.css?v=9"><script src="site-look.js?v=16"></script><!-- עיצוב אחיד כמו באתר (נועה 23.10) -->
 <link rel="icon" type="image/png" href="favicon.png?v=1">
 </head>
 <body>
@@ -1493,7 +1493,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var d = document.createElement("div"); d.className = "bd-row"; var a = document.createElement("span"); a.textContent = "שכר לימוד חודש ניסיון";   // נועה 10.11: בלי תאריכים
     var b = document.createElement("b"); b.textContent = "₪" + Number(tr.first_amount).toFixed(2); d.appendChild(a); d.appendChild(b); amountBreakdown.appendChild(d);
     document.getElementById("trial2Label").innerHTML = "בנוסף, סכום לתשלום חודש שני<small class=\"recur-sub\">ב-" + trDMY(tr.second_date) + "</small>";
-    { var bd2 = document.getElementById("trial2Bd"), ct2 = CONFIG.trackPricing[cityEl.value] || {}, rg2 = Number(ct2.registrationFee || 0), mt2 = Number(ct2.materialsFee || 0), tu2 = Math.round((Number(tr.second_amount) - rg2 - mt2) * 100) / 100;
+    { var bd2 = document.getElementById("trial2Bd"), ct2 = CONFIG.trackPricing[cityEl.value] || {}, rg2 = Number(ct2.registrationFee || 0), mt2 = noMat(start) ? 0 : Number(ct2.materialsFee || ct2.materialsFull || 0), tu2 = Math.round((Number(tr.second_amount) - rg2 - mt2) * 100) / 100;
       bd2.textContent = ""; var rh = function(k, d, n, v){ try { return RH(k, d, n, v); } catch(x) { return d; } };
       var parts2 = tu2 > 0 ? [[Number(tr.late_extra) > 0 ? "שכר לימוד חודש שני (50%)" : "שכר לימוד חודש שני", tu2], [rh("r.bd_reg", "דמי שיבוץ והרשמה", "פירוט התשלום – דמי שיבוץ"), rg2]].concat(mt2 ? [[rh("r.bd_mat", "שירות עבור חומרי תרגול דיגיטליים", "פירוט התשלום – חומרי תרגול"), mt2]] : []) : [];
       parts2.forEach(function(p, i){ var d = document.createElement("div"); d.className = "bd-row"; var a = document.createElement("span"); a.innerHTML = p[0]; var b = document.createElement("b"); b.textContent = "₪" + Number(p[1]).toFixed(2); d.appendChild(a); d.appendChild(b); bd2.appendChild(d); if (i === 1) juneMark(d, "reg"); else if (i === 2) juneMark(d, "mat"); }); }
@@ -1656,6 +1656,12 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   var JUNE = { on: true, cities: {}, known: false };
   // נועה 17.11: "סכום זה יקוזז מתשלום חודש יוני." – מתחת לשורה של הפריט שמקוזז (בתשלום המיידי או בחיוב השני), לפי העיר
   function juneMark(row, kind){ try { var jo = juneOffset(cityEl.value) || {}; if (!(kind === "reg" ? jo.registration : kind === "mat" ? jo.materials : false)) return; var sp = row.querySelector("span"); if (!sp) return; var n = document.createElement("small"); n.className = "bd-jn"; n.innerHTML = RH("r.bd_june", "* סכום זה יקוזז מתשלום חודש יוני", "פירוט התשלום – קיזוז מתשלום יוני"); sp.appendChild(n); } catch(x) {} }
+  // 1.1.2027: נרשמים חדשים מהתאריך שבחוקי החיוב (no_materials_from, היום 15.2) ועד יוני – בלי חומרי תרגול. אותו כלל כמו בשרת (_no_materials), כדי שהסכום שההורה רואה וחותם/ת עליו יהיה הסכום שנגבה
+  var NO_MAT = "";
+  function noMat(iso){ var md = String(iso || "").slice(5, 10); return !!NO_MAT && md >= NO_MAT && Number(md.slice(0, 2)) <= 6; }
+  function noMatApply(){ if (!NO_MAT || SIGN_CODE) return;   // חתימה על קורס קיים – אין תשלום, והתנאים נשארים כמו שהיו
+    Object.keys(CONFIG.trackPricing).forEach(function(c){ var t = CONFIG.trackPricing[c]; if (!t || !t.materialsFee || !t.activityStartDate) return;
+      var td = ilTodayISO(), st = td > t.activityStartDate ? td : t.activityStartDate; if (noMat(st)) { t.materialsFull = t.materialsFee; t.materialsFee = 0; } }); }
   function juneOffset(city){
     var t = CONFIG.trackPricing[city] || {}, mat = Number(t.materialsFee || 0), reg = Number(t.registrationFee || 0);
     if (!JUNE.on) return { materials: false, registration: false, sum: 0 };
@@ -1967,10 +1973,18 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     GRP.key = key;
     var ch = document.getElementById("grpCities"); ch.innerHTML = ""; ch.hidden = list.length < 2;
     list.forEach(function(v){ var b = document.createElement("button"); b.type = "button"; b.dataset.city = v; b.textContent = v;
-      b.onclick = function(){ if (v === GRP.city) return; if (GRP.api && GRP.api.picked().length && !confirm("המעבר לעיר אחרת יבטל את הקבוצות שנבחרו. להמשיך?")) return; grpMount(v); };
+      b.onclick = function(){ if (v === GRP.city) return; if (GRP.api && GRP.api.picked().length) { formAsk("המעבר לעיר אחרת יבטל את הקבוצות שנבחרו. להמשיך?", "מעבר לעיר אחרת", function(){ grpMount(v); }); return; } grpMount(v); };
       ch.appendChild(b); });
     grpMount(list.indexOf(cityEl.value) > -1 ? cityEl.value : list[0]);
   }
+  // 1.1.2027: חלון שאלה של הטופס (במקום החלון של הדפדפן)
+  function formAsk(msg, okT, onOk){ var prev = document.activeElement, bg = document.createElement("div"); bg.className = "ask-bg";
+    bg.innerHTML = '<div class="ask-box" role="alertdialog" aria-modal="true" aria-labelledby="askT"><p id="askT"></p><div class="ask-b"><button type="button" class="ask-no">ביטול</button><button type="button" class="ask-ok"></button></div></div>';
+    bg.querySelector("p").textContent = msg; var ok = bg.querySelector(".ask-ok"), no = bg.querySelector(".ask-no"); ok.textContent = okT;
+    var done = function(v){ document.removeEventListener("keydown", key, true); bg.remove(); if (prev && prev.focus) prev.focus(); if (v) onOk(); };
+    var key = function(e){ if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === ok ? no : ok).focus(); } };
+    ok.onclick = function(){ done(true); }; no.onclick = function(){ done(false); }; bg.onclick = function(e){ if (e.target === bg) done(false); };
+    document.addEventListener("keydown", key, true); document.body.appendChild(bg); ok.focus(); }
   function grpNeed(){ return GRP.api && !GRP.err ? Math.min(2, GRP.api.open()) : 0; }   // מנ-637: שתיים, או כמה שפתוחות (בדיקה בלתי תלויה)
   function grpOne(){ var one = GRP.api ? GRP.api.open() === 1 : false;   // רק קבוצה אחת פתוחה – ההוראה וההודעה ליחיד (נוסחים נפרדים, עריכים)
     [["grpHint2", !one], ["grpHint1", one], ["grpErr2", !one], ["grpErr1", one]].forEach(function(x){ var e = document.getElementById(x[0]); if (e) e.hidden = !x[1] || !GRP.api; }); }
@@ -1988,7 +2002,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       if (!x || !x.single || x.single.early == null || x.registrationFee == null) return;
       CONFIG.trackPricing[c] = Object.assign({}, CONFIG.trackPricing[c] || {}, x);   /* icredit-72: הנחה – שוב על המחירים מהשרת */ if (DISC) { delete CONFIG.trackPricing[c].__disc; }
     });
-    if (DISC) discApply();
+    if (DISC) discApply(); noMatApply();
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); updateTermsBox();
     REG_OPEN = all; regClosedCheck();
     GRP.prices = all; grpUpdate();
@@ -1998,6 +2012,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (!x || typeof x !== "object") { loadBad(); return; } LOADQ.r = true;
     var list = x && Array.isArray(x.late_join) ? x.late_join : [];
     JUNE = { on: !(x && x.june_offset === false), cities: (x && x.city_offsets && typeof x.city_offsets === "object") ? x.city_offsets : {}, known: !!(x && "june_offset" in x) };
+    NO_MAT = x && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d)$/.test(x.no_materials_from || "") ? x.no_materials_from : ""; noMatApply();
     LATE_RULES = list.map(function(r){ return { city: typeof r.city === "string" ? r.city : "", from_day: Math.round(Number(r.from_day)), percent: Number(r.percent), apply: r.apply === "first" ? "first" : "last", start: typeof r.start === "string" ? r.start : "" }; })
       .filter(function(r){ return r.from_day >= 2 && r.from_day <= 31 && isFinite(r.percent) && r.percent >= 0 && r.percent <= 100; });
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); try { updateTermsBox(); } catch(e) {}
