@@ -552,7 +552,7 @@
   <!-- תלם 5.19.46: ההסבר על התשלום והאבטחה עבר למטה, ל"אופן התשלום" (כמו בטופס המרתון) -->
   <div class="reg-info" id="regInfo"><span data-t="ri1">יש לבחור מסלול, למלא את הפרטים ולחתום על טופס ההרשמה.</span></div><!-- נועה 3.11: כמו התיבה של המרתון -->
 
-  <div class="top-error form-error" id="topError" style="display:none;">נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב.</div>
+  <div class="top-error form-error" id="topError" role="alert" style="display:none;">נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב.</div>
 
   <form id="regForm" novalidate>
 
@@ -2127,7 +2127,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     try { window.parent.postMessage({ type: "telemPLready", n: ((/[#&]n=([a-z0-9]{1,40})/.exec(location.hash) || [])[1]) || "" }, "*"); } catch(x) {}   // 5.25.44: מזהה הטעינה – המערכת שולחת את הפרטים רק לה
   }
   function regLinkApply(d){
-        if (!d || !d.ok) { var why = d && d.reason; signBad(why === "used" ? "ההרשמה בקישור הזה כבר התקבלה. תודה!" : why === "expired" ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "הקישור לא תקין או שכבר אינו בתוקף. לפרטים: 052-9067101"); return; }
+        if (!d || !d.ok) { var why = d && d.reason; if (why === "used" && d.unpaid && d.pay && d.pay.secret) { signBad(""); payResume(document.getElementById("regInfo"), d.pay); return; } signBad(why === "used" ? "ההרשמה בקישור הזה כבר התקבלה. תודה!" : why === "expired" ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "הקישור לא תקין או שכבר אינו בתוקף. לפרטים: 052-9067101"); return; }
         var put = function(id, v){ var el = document.getElementById(id); if (!el || v == null || v === "") return; if (el.tagName === "SELECT") { if (![].some.call(el.options, function(o){ return o.value === String(v) || o.text === String(v); })) return; } el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); el.dispatchEvent(new Event("input", { bubbles: true })); };
         put("f-student-first", d.student_first); put("f-student-last", d.student_last); put("f-student-phone", d.student_phone);
         if (d.school) { var se = document.getElementById("f-school"); if (se && [].some.call(se.options, function(o){ return o.value === d.school; })) put("f-school", d.school); else { put("f-school", "אחר"); put("f-school-other", d.school); } }
@@ -2143,6 +2143,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   }
   form.addEventListener("submit", function(e){
     e.preventDefault();
+    if (sentOk) return;
+    if (ONE_SEND && pendingPay) { goToPayment(pendingPay.kind, pendingPay.id, pendingPay.secret); return; }   // מנ-877: הטופס נעול – רק התשלום
     if (!loadOk()) { loadBad(); var lb = document.getElementById("loadBad"); if (lb && lb.scrollIntoView) lb.scrollIntoView({ block: "center" }); if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
 
     const studentFirst = document.getElementById("f-student-first").value.trim();
@@ -2219,12 +2221,12 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       consent ? "" : "יש לאשר את התיבה כדי להמשיך.";
     if (!consent) valid = false;
 
-    topError.style.display = valid ? "none" : "block";
-    if (!valid) { if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
+    topError.style.display = valid ? "none" : "block"; topError.classList.remove("amt-note");
+    if (!valid) { topError.textContent = "נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב."; if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
     if (window.TELEM_OK) TELEM_OK();
 
     if (pendingPay && (ONE_SEND || paySnap() === paySent)) { goToPayment(pendingPay.kind, pendingPay.id, pendingPay.secret); return; }
-    pendingPay = null; paySent = paySnap();
+    if (pendingPay) { prevPay = pendingPay; prevSent = paySent; } pendingPay = null; paySent = paySnap();
     submitBtn.disabled = true;
     submitBtn.textContent = isPhonePay() ? "שולח…" : "מעבר לתשלום…";
 
@@ -2234,7 +2236,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     // הסכומים לתשלום מגיעים מהשרת (לפי טבלת המסלולים ב-DB), כך שמה
     // שנגבה תמיד תואם למה שנרשם.
     const signature = persNoTerms() ? null : signatureImage();
-    if (!signature && !persNoTerms()) { document.getElementById("sigError").textContent = "יש לחתום כדי להמשיך."; topError.style.display = "block"; if (window.TELEM_BAD) TELEM_BAD(submitBtn); submitBtn.disabled = false; submitBtn.textContent = SUBMIT_TXT(); return; }
+    if (!signature && !persNoTerms()) { document.getElementById("sigError").textContent = "יש לחתום כדי להמשיך."; topError.style.display = "block"; if (window.TELEM_BAD) TELEM_BAD(submitBtn); payKeep(); submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); return; }
     submitBtn.textContent = "ההרשמה נשלחת…";
     // תלם 5.19.42: הטופס החתום נשמר בדפדפן (בלשונית הזו בלבד) - בדף התודה כפתור "הורדת הטופס החתום"
     function saveRegPdf(pdf, isPreview){
@@ -2275,7 +2277,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       callSupabase("submit_sign_link", { code: SIGN_CODE, terms_accepted: true, values: vals, signature: signature, pdf: signedPdf, website: document.getElementById("f-website").value }).then(function(rs){
         saveRegPdf(signedPdf, false);
         try { sessionStorage.setItem("reg_summary", JSON.stringify({ kind: "register", subject: (track === "double" ? "מתמטיקה ואנגלית" : subjectChoice) || "", city: city, school: school, name: studentFirst + " " + studentLast, track: (subjectEl.selectedOptions[0] ? subjectEl.selectedOptions[0].textContent.trim() : "").replace("מתמטיקה או אנגלית", (track !== "double" && subjectChoice) ? subjectChoice : "מתמטיקה או אנגלית") })); } catch (err) {}
-        location.href = new URL("thank-you.html?signed=1" + (rs && rs.registered === false ? "&unpaid=1" : ""), location.href).href;   /* נועה 5.11 (163): "אושרה" רק כשהקורס "רשום" */
+        sentOk = true; location.href = new URL("thank-you.html?signed=1" + (rs && rs.registered === false ? "&unpaid=1" : ""), location.href).href;   /* נועה 5.11 (163): "אושרה" רק כשהקורס "רשום" */
       }).catch(function(err){ var m = String(err && err.message || ""); topError.textContent = /already signed/.test(m) ? "הטופס כבר נחתם." : /expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "לא הצלחנו לשמור את הטופס. נסו שוב בעוד רגע."; topError.style.display = "block"; submitBtn.disabled = false; submitBtn.textContent = SUBMIT_TXT(); });
       return;
     }
@@ -2287,8 +2289,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         sessionStorage.setItem("reg_summary", JSON.stringify({ kind: "register", subject: (track === "double" ? "מתמטיקה ואנגלית" : subjectChoice) || "", city: (cityEl && cityEl.value) || "", school: (schoolEl && schoolEl.value) || "", name: studentFirst + " " + studentLast, track: (subjectEl.selectedOptions[0] ? subjectEl.selectedOptions[0].textContent.trim() : "").replace("מתמטיקה או אנגלית", (subjectChoice && track !== "double") ? subjectChoice : "מתמטיקה או אנגלית"), amount: Number(res.first_charge_amount) }));
         sessionStorage.setItem("reg_form_url", location.href);
       } catch (err) {}
-      if (PHONE_REG) { location.href = new URL("thank-you.html?signed=1", location.href).href; return; }   // נועה 3.11: חתימה על התנאים – בלי הודעות תשלום
-      if (CONFIG.provider === "none" || isPhonePay()) { location.href = new URL("thank-you.html?pending=1" + (isPhonePay() ? "&phone=1" : "") + (isPaidBefore() ? "&paid=1" : ""), location.href).href; return; }
+      if (PHONE_REG) { sentOk = true; location.href = new URL("thank-you.html?signed=1", location.href).href; return; }   // נועה 3.11: חתימה על התנאים – בלי הודעות תשלום
+      if (CONFIG.provider === "none" || isPhonePay()) { sentOk = true; location.href = new URL("thank-you.html?pending=1" + (isPhonePay() ? "&phone=1" : "") + (isPaidBefore() ? "&paid=1" : ""), location.href).href; return; }
       goToPayment("registration", res.order_id, res.pay_secret);
     }).catch(function(err){
       console.error("submit_registration failed:", err);
@@ -2389,6 +2391,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   }
 
   function showSubmitError(err){
+    payKeep();
     topError.textContent = "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו.";
     // 5.19.53: הודעות מהבדיקה בשרת (form-submit)
     var m = String((err && err.message) || "");
@@ -2407,7 +2410,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     topError.style.display = "block";
     topError.scrollIntoView({ behavior: "smooth", block: "center" });
     submitBtn.disabled = false;
-    submitBtn.textContent = SUBMIT_TXT();
+    submitBtn.textContent = payBtnTxt();
   }
 
   // ----------------------------------------------------------------
@@ -2416,19 +2419,44 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // אם פתיחת עמוד התשלום נכשלה - ההרשמה כבר שמורה, ו"לנסות שוב" רק
   // פותח שוב את עמוד התשלום (לא שולח את הטופס פעם נוספת).
   // ----------------------------------------------------------------
-  var pendingPay = null, paySent = "", ONE_SEND = !!REG_CODE;
+  var pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, ONE_SEND = !!REG_CODE;
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
-  // קישור אישי משמש לשליחה אחת – הפרטים ננעלים, והתשלום נשאר פתוח
-  function payLock(){ if (document.getElementById("payLockNote")) return;
-    [].forEach.call(document.querySelectorAll("form input, form select, form textarea, form canvas, form button"), function(x){ if (x !== submitBtn && !topError.contains(x)) { x.inert = true; x.setAttribute("aria-disabled", "true"); x.style.opacity = ".6"; } });
-    var d = document.createElement("div"); d.id = "payLockNote"; d.className = "hint"; d.setAttribute("role", "status"); d.style.cssText = "margin:0 0 10px;text-align:center;"; d.textContent = "ההרשמה נשמרה, והפרטים נעולים לשינוי. לתיקון פרטים: 052-9067101";
+  // נעילת הטופס (מנ-877): כל מה שבמסגרות – לא רק השדות, כדי שלחיצה על הכיתוב לא תשנה את הבחירה. התנאים וכפתור השליחה נשארים פתוחים
+  function lockForm(html){ if (document.getElementById("payLockNote")) return;
+    var tb = document.getElementById("termsBox"), free = function(t){ return submitBtn.contains(t) || (tb && tb.contains(t)) || !!(t.closest && t.closest("#payLockNote")); };
+    (function go(n){ [].forEach.call(n.children, function(c){ if (c === submitBtn || c === tb) return; if (c.contains(submitBtn) || (tb && c.contains(tb))) go(c); else c.inert = true; }); })(form);
+    [].forEach.call(form.querySelectorAll("input, select, textarea, canvas, button"), function(x){ if (x !== submitBtn) { x.setAttribute("aria-disabled", "true"); x.style.opacity = ".6"; } });
+    ["click", "change", "input", "beforeinput", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(e){ if (!free(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); });   // דפדפן ישן בלי inert
+    var d = document.createElement("div"); d.id = "payLockNote"; d.className = "hint"; d.setAttribute("role", "status"); d.style.cssText = "margin:0 0 10px;text-align:center;"; d.innerHTML = html;
     submitBtn.parentNode.insertBefore(d, submitBtn); }
-  // חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
-  window.addEventListener("pageshow", function(e){ if (e.persisted && pendingPay) { if (ONE_SEND) payLock(); submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; } });
+  // קישור אישי משמש לשליחה אחת – הפרטים ננעלים, והתשלום נשאר פתוח
+  function payLock(){ lockForm("ההרשמה נשמרה, והפרטים נעולים לשינוי. לתיקון פרטים: <a href=\"tel:0529067101\" dir=\"ltr\" style=\"white-space:nowrap\">052-9067101</a>"); }
+  // הכפתור אחרי שההזמנה נשמרה: בלי שינוי – "מעבר חוזר לתשלום"; אחרי שינוי – הנוסח הרגיל (הטופס יישלח שוב)
+  function payBtnTxt(){ return pendingPay && (ONE_SEND || paySnap() === paySent) ? "מעבר חוזר לתשלום" : SUBMIT_TXT(); }
+  ["input", "change"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !submitBtn.disabled) submitBtn.textContent = payBtnTxt(); }, 0); }); });
+  // שליחה חוזרת שלא הצליחה: ההזמנה הקודמת עדיין תקפה – חוזרים אליה
+  function payKeep(){ if (!pendingPay && prevPay) { pendingPay = prevPay; paySent = prevSent; } prevPay = null; }
+  // חזרה ("אחורה"): הדפדפן מחזיר את הדף כמו שהיה. מדף התשלום – משחררים את הכפתור; אחרי שליחה שהסתיימה – אומרים שנשלח, בלי שליחה כפולה
+  window.addEventListener("pageshow", function(e){ if (!e.persisted) return;
+    if (sentOk) { lockForm("הטופס כבר נשלח, ואין צורך לשלוח אותו שוב. לשינוי או לשאלות: <a href=\"tel:0529067101\" dir=\"ltr\" style=\"white-space:nowrap\">052-9067101</a>" + (ONE_SEND ? "" : '<br><a href="#" id="newForm">למילוי טופס נוסף</a>'));
+      var nf = document.getElementById("newForm"); if (nf) nf.onclick = function(x){ x.preventDefault(); location.reload(); };
+      submitBtn.disabled = true; submitBtn.textContent = "הטופס נשלח"; return; }
+    if (pendingPay) { if (ONE_SEND) payLock(); submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); }
+    else if (/…$/.test(submitBtn.textContent)) { submitBtn.disabled = false; submitBtn.textContent = SUBMIT_TXT(); } });
+  // קישור אישי שההרשמה בו נשמרה ועוד לא שולמה (השרת: unpaid + pay) – סכום וכפתור תשלום, במקום "כבר התקבלה"
+  function payResume(box, pay){ box.textContent = "";
+    var t = document.createElement("div"); t.textContent = "ההרשמה נשמרה, והתשלום עוד לא הושלם."; var a = document.createElement("div"); a.style.cssText = "font-weight:700;margin:6px 0 12px;"; a.textContent = "הסכום לתשלום: ₪" + Number(pay.amount).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+    var b = document.createElement("button"); b.type = "button"; b.id = "payResumeBtn"; b.className = "btn primary"; b.style.cssText = "width:100%;min-height:48px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.textContent = "המשך לתשלום";
+    var h = document.createElement("div"); h.style.cssText = "margin-top:10px;"; h.innerHTML = 'לתיקון פרטים או לשאלות: <a href="tel:0529067101" dir="ltr" style="white-space:nowrap">052-9067101</a>';
+    var free = function(){ b.disabled = false; b.textContent = "המשך לתשלום"; };
+    b.onclick = function(){ b.disabled = true; b.textContent = "מעבר לתשלום…"; topError.style.display = "none"; try { sessionStorage.setItem("reg_form_url", location.href); } catch (e) {}
+      goToPayment(pay.kind, pay.id, pay.secret).then(function(){ if (topError.style.display !== "none") free(); }); };
+    window.addEventListener("pageshow", function(e){ if (e.persisted) free(); });
+    box.appendChild(t); box.appendChild(a); box.appendChild(b); box.appendChild(h); }
   function goToPayment(kind, orderId, secret){
-    pendingPay = { kind: kind, id: String(orderId), secret: secret };
+    pendingPay = { kind: kind, id: String(orderId), secret: secret }; prevPay = null;
     if (window.TELEM_GA) TELEM_GA("begin_checkout", { form: "register" });
     try { sessionStorage.setItem("pay_pending", JSON.stringify(pendingPay)); } catch (e) {}
     const s = CONFIG.supabase;
@@ -2441,11 +2469,11 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       .then(function(b){ var u = safePayUrl(b && b.url); if (!u) throw new Error("bad url"); location.href = u; })
       .catch(function(err){
         console.error("icredit-pay failed:", err);
-        topError.textContent = "ההרשמה נשמרה, אך לא ניתן היה לפתוח את עמוד התשלום. נא ללחוץ שוב על הכפתור; אם התקלה חוזרת, נא לפנות אלינו.";
+        topError.textContent = /not payable/.test(String(err && err.message)) ? "לא ניתן לפתוח תשלום עבור ההרשמה הזו. ייתכן שהתשלום כבר התקבל. לבירור: 052-9067101" : "ההרשמה נשמרה, אך לא ניתן היה לפתוח את עמוד התשלום. נא ללחוץ שוב על הכפתור; אם התקלה חוזרת, נא לפנות אלינו.";
         topError.style.display = "block";
         topError.scrollIntoView({ behavior: "smooth", block: "center" });
         if (ONE_SEND) payLock();
-        submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום";
+        submitBtn.disabled = false; submitBtn.textContent = payBtnTxt();
       });
   }
 

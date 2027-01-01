@@ -80,16 +80,18 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   (function(){
     var p = null; try { p = JSON.parse(sessionStorage.getItem("pay_pending") || "null"); } catch (e) {}
     if (!p || !p.kind || !p.id) return;
-    var btn = document.getElementById("retry");
+    var btn = document.getElementById("retry"), busy = false;
+    function free(){ busy = false; btn.removeAttribute("aria-disabled"); btn.innerHTML = btn.__txSet ? btn.__txLast : (btn.__txDef || "לנסות שוב"); }
+    window.addEventListener("pageshow", function(e){ if (e.persisted) free(); });   // "אחורה" מדף התשלום
     btn.addEventListener("click", function(ev){
-      ev.preventDefault(); btn.textContent = "פותח את עמוד התשלום…"; if (window.TELEM_GA) TELEM_GA("begin_checkout", { form: "retry" });
+      ev.preventDefault(); if (busy) return; busy = true; btn.setAttribute("aria-disabled", "true"); var ob = document.getElementById("payErr"); if (ob) ob.remove(); btn.textContent = "פותח את עמוד התשלום…"; if (window.TELEM_GA) TELEM_GA("begin_checkout", { form: "retry" });
       fetch("https://oulivucqbpmbavbavfvy.supabase.co/functions/v1/icredit-pay", {
         method: "POST", headers: { "Content-Type": "application/json", "apikey": "sb_publishable_M8wEF2-9fXMmX0U97nfENw_AfZw9wNz" }, body: JSON.stringify(p)
       }).then(function(r){ return r.json(); }).then(function(b){
-        var u = safePayUrl(b && b.url); if (u) location.href = u; else { btn.innerHTML = btn.__txSet ? btn.__txLast : (btn.__txDef || "לנסות שוב"); alertBox(); }
-      }).catch(function(){ btn.innerHTML = btn.__txSet ? btn.__txLast : (btn.__txDef || "לנסות שוב"); alertBox(); });
+        var u = safePayUrl(b && b.url); if (u) location.href = u; else { free(); alertBox(); }
+      }).catch(function(){ free(); alertBox(); });
     });
-    function alertBox(){ var d = document.createElement("p"); d.textContent = "לא הצלחנו לפתוח את עמוד התשלום. נסו שוב בעוד רגע, או צרו איתנו קשר."; btn.parentNode.insertBefore(d, btn); }
+    function alertBox(){ var d = document.createElement("p"); d.id = "payErr"; d.setAttribute("role", "alert"); d.textContent = "לא הצלחנו לפתוח את עמוד התשלום. נסו שוב בעוד רגע, או צרו איתנו קשר."; btn.parentNode.insertBefore(d, btn); }
   })();
   </script>
 <script>/* נועה 6.11 (מהירות): "השכמה" של שרת התשלום בטעינת הדף – בלחיצה על "לתשלום" לא מחכים לו */

@@ -601,7 +601,7 @@
   <h1><span class="line"></span> <span data-t="t002">תלם - המרכז לשיעורי תרגול</span> <span class="line right"></span></h1>
   <div class="subtitle"><span id="crsSub">טופס הרשמה</span><span id="subtitleLocation"></span></div>
 
-  <div class="top-error" id="topError" style="display:none;">נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב.</div>
+  <div class="top-error" id="topError" role="alert" style="display:none;">נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב.</div>
   <div class="mar-info" id="crsLoading"><div>טוען את פרטי הקורס…</div></div>
   <div class="mar-info" id="crsClosed" hidden><div class="mar-info-title">ההרשמה לקורס סגורה</div><div>לפרטים: <a href="tel:0529067101">052-9067101</a></div></div>
   <fieldset id="fsPick" hidden><legend>בחירת קורס</legend><div class="field" id="field-pick"><div class="price-options" id="pickOpts"></div><div class="error-msg">יש לבחור קורס</div></div></fieldset>
@@ -821,27 +821,46 @@
   // 3ב/3ג: מעבר לתשלום באיקרדיט (כמו במרתון). הדפדפן שולח רק מספר הזמנה + סוד; הסכום נקבע בשרת (icredit-pay).
   // אם פתיחת עמוד התשלום נכשלה – ההרשמה כבר שמורה; לחיצה נוספת רק פותחת שוב את עמוד התשלום.
   function safePayUrl(u){ try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch (e) { return null; } }
-  let pendingPay = null, paySent = "";
+  let pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false;
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
-  // חזרה ("אחורה") מדף התשלום: הדפדפן מחזיר את הדף כמו שהיה – משחררים את הכפתור
-  window.addEventListener("pageshow", (e) => { if (e.persisted && pendingPay) { submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; } });
+  // נעילת הטופס (מנ-877): כל מה שבמסגרות – לא רק השדות, כדי שלחיצה על הכיתוב לא תשנה את הבחירה. התנאים וכפתור השליחה נשארים פתוחים
+  function lockForm(html){ if (document.getElementById("payLockNote")) return;
+    var tb = document.getElementById("termsBox"), free = function(t){ return submitBtn.contains(t) || (tb && tb.contains(t)) || !!(t.closest && t.closest("#payLockNote")); };
+    (function go(n){ [].forEach.call(n.children, function(c){ if (c === submitBtn || c === tb) return; if (c.contains(submitBtn) || (tb && c.contains(tb))) go(c); else c.inert = true; }); })(form);
+    [].forEach.call(form.querySelectorAll("input, select, textarea, canvas, button"), function(x){ if (x !== submitBtn) { x.setAttribute("aria-disabled", "true"); x.style.opacity = ".6"; } });
+    ["click", "change", "input", "beforeinput", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(e){ if (!free(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); });   // דפדפן ישן בלי inert
+    var d = document.createElement("div"); d.id = "payLockNote"; d.className = "hint"; d.setAttribute("role", "status"); d.style.cssText = "margin:0 0 10px;text-align:center;"; d.innerHTML = html;
+    submitBtn.parentNode.insertBefore(d, submitBtn); }
+  // הכפתור אחרי שההזמנה נשמרה: בלי שינוי – "מעבר חוזר לתשלום"; אחרי שינוי – הנוסח הרגיל (הטופס יישלח שוב)
+  function payBtnTxt(){ return pendingPay && paySnap() === paySent ? "מעבר חוזר לתשלום" : courseBtn(); }
+  ["input", "change"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !submitBtn.disabled) submitBtn.textContent = payBtnTxt(); }, 0); }); });
+  // שליחה חוזרת שלא הצליחה: ההזמנה הקודמת עדיין תקפה – חוזרים אליה
+  function payKeep(){ if (!pendingPay && prevPay) { pendingPay = prevPay; paySent = prevSent; } prevPay = null; }
+  // חזרה ("אחורה"): הדפדפן מחזיר את הדף כמו שהיה. מדף התשלום – משחררים את הכפתור; אחרי שליחה שהסתיימה – אומרים שנשלח, בלי שליחה כפולה
+  window.addEventListener("pageshow", function(e){ if (!e.persisted) return;
+    if (sentOk) { lockForm("הטופס כבר נשלח, ואין צורך לשלוח אותו שוב. לשינוי או לשאלות: <a href=\"tel:0529067101\" dir=\"ltr\" style=\"white-space:nowrap\">052-9067101</a><br><a href=\"#\" id=\"newForm\">למילוי טופס נוסף</a>");
+      var nf = document.getElementById("newForm"); if (nf) nf.onclick = function(x){ x.preventDefault(); location.reload(); };
+      submitBtn.disabled = true; submitBtn.textContent = "הטופס נשלח"; return; }
+    if (pendingPay) { submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); }
+    else if (/…$/.test(submitBtn.textContent)) { submitBtn.disabled = false; submitBtn.textContent = courseBtn(); } });
+  function courseBtn(){ const t = submitBtn.textContent; paintPm(); const r = submitBtn.textContent; submitBtn.textContent = t; return r; }
   function goToPayment(orderId, secret){ const s = CONFIG.supabase;
-    pendingPay = { kind: "course", id: String(orderId), secret: secret }; window.TELEM_GA && TELEM_GA("begin_checkout", { form: "course" });
+    pendingPay = { kind: "course", id: String(orderId), secret: secret }; prevPay = null; window.TELEM_GA && TELEM_GA("begin_checkout", { form: "course" });
     try { sessionStorage.setItem("pay_pending", JSON.stringify(pendingPay)); sessionStorage.setItem("reg_form_url", location.href); } catch (er) {}   // "לנסות שוב" בדף "התשלום לא הושלם" – לתשלום הזה
     submitBtn.disabled = true; submitBtn.textContent = "מעבר לתשלום…";
     return fetch(s.url + "/functions/v1/icredit-pay", { method: "POST", headers: { "Content-Type": "application/json", "apikey": s.anonKey }, body: JSON.stringify(pendingPay) })
       .then((r) => r.json().then((b) => { if (!r.ok || !b || !b.url) throw new Error((b && b.error) || "HTTP " + r.status); return b; }))
       .then((b) => { const u = safePayUrl(b.url); if (!u) throw new Error("bad url"); location.href = u; })
       .catch((err) => { console.error("icredit-pay failed:", err);
-        topError.textContent = "ההרשמה נשמרה, אך לא ניתן היה לפתוח את עמוד התשלום. נא ללחוץ שוב על הכפתור; אם התקלה חוזרת, נא לפנות אלינו."; topError.style.display = "block";
-        topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; submitBtn.textContent = "מעבר חוזר לתשלום"; }); }
+        topError.textContent = /not payable/.test(String(err && err.message)) ? "לא ניתן לפתוח תשלום עבור ההרשמה הזו. ייתכן שהתשלום כבר התקבל. לבירור: 052-9067101" : "ההרשמה נשמרה, אך לא ניתן היה לפתוח את עמוד התשלום. נא ללחוץ שוב על הכפתור; אם התקלה חוזרת, נא לפנות אלינו."; topError.style.display = "block";
+        topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); }); }
   const bad = (id, on) => { const f = $(id); if (f) f.classList.toggle("invalid", !!on); return !!on; };
   const ERR = { "no open course": "ההרשמה לקורס סגורה.", "group full": "הקבוצה שנבחרה התמלאה. נא לבחור קבוצה אחרת.", "invalid group": "נא לבחור קבוצה.", "invalid product": "נא לבחור אפשרות.",
     "subject required": "נא לבחור מקצוע.", "missing hakbatsa": "נא לבחור הקבצה.", "invalid phone": "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.", "too many attempts": "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.",
     "pay mode": "נא לבחור אופן תשלום.", "invalid installments": "מספר התשלומים לא תקין.", "bot_check": "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה." };
-  form.addEventListener("submit", (e) => { e.preventDefault(); topError.style.display = "none";
+  form.addEventListener("submit", (e) => { e.preventDefault(); if (sentOk) return; topError.style.display = "none";
     if (pendingPay && paySnap() === paySent) { goToPayment(pendingPay.id, pendingPay.secret); return; }
     const v = (id) => $(id).value.trim(), ph = (t) => /^0\d{8,9}$/.test(t.replace(/\D/g, ""));
     let no = false;
@@ -857,7 +876,7 @@
     const p = mainProd(), pm = val("paymode"), sum = items().reduce((a, x) => a + x.price, 0);
     const summary = { kind: "course", city: C.city || "", school: v("f-school"), name: v("f-student-first") + " " + v("f-student-last"), event: C.name, track: p ? p.label : "", amount: sum };
     if (PREVIEW) { try { sessionStorage.setItem("reg_summary", JSON.stringify(summary)); } catch (er) {} location.href = tyUrl("preview=1"); return; }
-    pendingPay = null; paySent = paySnap(); submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
+    if (pendingPay) { prevPay = pendingPay; prevSent = paySent; } pendingPay = null; paySent = paySnap(); submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
     const payload = { course_code: CODE, product_id: p ? p.id : null, subject: val("subj") || null, session_id: val("group") ? Number(val("group")) : null, level: hakOn() ? v("f-level") || null : null,
       pay_mode: pm, installments: pm === "installments" ? Number($("f-inst").value) || 1 : null, paid_before: pm === "paid_before", terms_accepted: true, details_confirmed: true, signature: sig, website: $("f-website").value, city: C.city || "",
       student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone").replace(/\D/g, ""), school: v("f-school"), grade: v("f-grade"), math_level: hakOn() ? v("f-level") || null : null },
@@ -865,10 +884,15 @@
     submitPayload("course", payload).then((r) => { try { sessionStorage.setItem("reg_summary", JSON.stringify(Object.assign(summary, { amount: r && r.amount != null ? r.amount : sum }))); } catch (er) {}
       window.TELEM_GA && TELEM_GA("sign_up", { form: "course" });
       if (CREDIT.includes(pm) && r && r.order_id && r.pay_secret) { goToPayment(r.order_id, r.pay_secret); return; }
-      location.href = tyUrl(pm === "free" ? "signed=1" : "pending=1&phone=1"); })
-    .catch((err) => { const m = String(err && err.message || ""); if (/already registered/.test(m)) { try { sessionStorage.setItem("reg_already", JSON.stringify({ name: summary.name, event: C.name })); } catch (er) {} location.href = tyUrl("already=1"); return; }
+      sentOk = true; location.href = tyUrl(pm === "free" ? "signed=1" : "pending=1&phone=1"); })
+    .catch((err) => { const m = String(err && err.message || ""), had = !!prevPay; payKeep();
+      if (had && /already registered/.test(m)) {   // מנ-877: ההזמנה הקודמת (אשראי) שמורה ועוד לא שולמה – לא "אין צורך לשלוח שוב"
+        const pp = pendingPay; topError.textContent = ""; const t = document.createElement("div"); t.textContent = "ההרשמה שלכם כבר שמורה לתשלום באשראי, והשינוי האחרון לא נשמר. לתשלום טלפוני או לתיקון פרטים: 052-9067101.";
+        const b = document.createElement("button"); b.type = "button"; b.style.cssText = "display:block;width:100%;min-height:46px;margin-top:12px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.textContent = "המשך לתשלום באשראי"; b.onclick = () => goToPayment(pp.id, pp.secret);
+        topError.append(t, b); topError.style.display = "block"; topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); return; }
+      if (/already registered/.test(m)) { try { sessionStorage.setItem("reg_already", JSON.stringify({ kind: "course", name: summary.name, event: C.name })); } catch (er) {} location.href = tyUrl("already=1"); return; }
       const k = Object.keys(ERR).find((x) => m.indexOf(x) >= 0); topError.textContent = k ? ERR[k] : "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101.";
-      topError.style.display = "block"; topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; paintPm();
+      topError.style.display = "block"; topError.scrollIntoView({ behavior: "smooth", block: "center" }); submitBtn.disabled = false; submitBtn.textContent = payBtnTxt();
       window.TELEM_GA && TELEM_GA("form_error", { form: "course", reason: k || "server" }); });
   });
   if (PREVIEW) { const pb = document.createElement("div"); pb.className = "preview-banner"; pb.textContent = "תצוגה מקדימה - שום דבר לא נשמר"; document.body.prepend(pb); }

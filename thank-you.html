@@ -220,8 +220,8 @@
     if ((/[?&]already=1/.test(location.search) && !TY_EDIT) || (TY_EDIT && TYV === "already")) {
       var al = null; try { al = JSON.parse(sessionStorage.getItem("reg_already") || "null"); } catch (e) {} if (TY_EDIT) al = TY_SAMPLE;
       $("title").textContent = tyT("ty.al_title"); $("title").classList.add("ty-ok");
-      var ld = $("lead"); ld.innerHTML = tyH("ty.al_lead"); ld.hidden = false;   /* נועה 28.10 */
-      if (al && (al.name || al.event)) { if (al.name) row(tyT("ty.row_name"), al.name); if (al.event) row(tyT("ty.row_mar"), al.event); $("sumT").textContent = tyT("ty.sum_t"); $("sumT").hidden = false; box.hidden = false; }
+      var ld = $("lead"); ld.innerHTML = al && al.kind === "course" ? "הפרטים כבר שמורים אצלנו, ואין צורך לשלוח את הטופס פעם נוספת." : tyH("ty.al_lead"); ld.hidden = false;   /* נועה 28.10 */
+      if (al && (al.name || al.event)) { if (al.name) row(tyT("ty.row_name"), al.name); if (al.event) row(al.kind === "course" ? "קורס" : tyT("ty.row_mar"), al.event); $("sumT").textContent = tyT("ty.sum_t"); $("sumT").hidden = false; box.hidden = false; }
       document.title = "הפרטים כבר אצלנו - תלם"; return;
     }
     // נועה 28.10: טופס המרתון – "רק להשאיר פרטים". כותרת, וקריאה בולטת להשלמת ההרשמה (חוזרת לטופס ממולא)
