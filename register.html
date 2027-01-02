@@ -2090,9 +2090,10 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     updateAmountDisplay(); updateRecurDisplay(); updateTrackInfo(); try { updateTermsBox(); } catch(e) {}
   }).catch(function(){ loadBad(); });
   // תלם 5.19.48 (קובץ 68): טופס ההרשמה בעיר סגור - הודעה במקום הטופס (בתצוגה מקדימה מהמערכת - הטופס מוצג)
-  var REG_OPEN = null;
+  var REG_OPEN = null, LINK = null, FORM_BAD = false;   // 5.27.42 (תש-277): קישור אישי תקין – הטופס פתוח גם כשההרשמה הציבורית סגורה
   function regClosedCheck(){
     if (SIGN_CODE) return;   // 5.27.40 (ב4): חתימה של מי שכבר רשום/ה – גם כשההרשמה בעיר / במסלול סגורה (השרת לא חוסם)
+    if (FORM_BAD) { form.hidden = true; return; }   // קישור שנוצל / פג: ההודעה שלו, ובהרשמה שלא שולמה – כפתור התשלום; בלי הודעת הסגירה
     var c = cityEl.value, x = REG_OPEN && c && REG_OPEN[c], prev = /[?&]preview=1(&|$)/.test(location.search), closed = (!!(x && x.registerOpen === false) && !prev) || (prev && /[?&]closed=1(&|$)/.test(location.search));   // נועה 7.11: תצוגה של "ההרשמה סגורה" בנוסחי הטפסים
     // 5.19.56 (קובץ 72): מסלול סגור - לא מופיע לבחירה; קישור למסלול סגור / כל המסלולים סגורים = הטופס סגור
     var shut = (x && Array.isArray(x.registerClosedTracks) && !prev && !REG_CODE) ?   /* 5.27.41 (ב1): קישור אישי – מסלול סגור לא חוסם, כמו בשרת */ x.registerClosedTracks : [], linkTrk = (location.search.match(/[?&]track=([^&]+)/) || [])[1];
@@ -2101,11 +2102,12 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (shut.indexOf(subjectEl.value) >= 0) { subjectEl.value = ""; subjectEl.dispatchEvent(new Event("change")); }
     var anyOpen = [].some.call(subjectEl.options, function(o){ return o.value && !o.disabled; });
     if (!closed && x && ((linkTrk && shut.indexOf(linkTrk) >= 0) || !anyOpen)) closed = true;
+    if (!prev && ((REG_CODE && (!LINK || !LINK.city || LINK.city === c)) || pendingPay || prevPay)) closed = false;
     var box = document.getElementById("closedBox");
     if (!box) { box = document.createElement("div"); box.id = "closedBox"; box.className = "closed-box"; form.parentNode.insertBefore(box, form); }
-    box.hidden = !closed; form.hidden = closed;
-    if (closed) box.innerHTML = window.TX && TX.h ? TX.h("r.closed", "<b>ההרשמה{בעיר} כרגע סגורה.</b><br>לפרטים ולהרשמה: <a href=\"tel:0529067101\">052-9067101</a>", "הודעה – ההרשמה סגורה", "ההרשמה סגורה", { "בעיר": c ? " ב" + c : "" })   // נועה 7.11: עריך
-      : "<b>ההרשמה" + (c ? " ב" + c.replace(/[<>&]/g, "") : "") + " כרגע סגורה.</b><br>לפרטים ולהרשמה: <a href=\"tel:0529067101\">052-9067101</a>";
+    box.hidden = !closed; form.hidden = closed; var ri0 = document.getElementById("regInfo"); if (ri0) ri0.hidden = closed;   // בלי "יש למלא את הפרטים" כשאין טופס
+    // נועה 2.1: בלי "ההרשמה סגורה". מפתח חדש (היה r.closed) – שנוסח ישן שפורסם ב"נוסחי הטפסים" לא יוצג במקומו
+    if (closed) box.innerHTML = window.TX && TX.h ? TX.h("r.ask", "לכל שאלה נא לפנות לתלם: <a href=\"tel:0529067101\">052-9067101</a>", "הודעה – כשאין הרשמה", "הודעה כשאין הרשמה", {}) : "לכל שאלה נא לפנות לתלם: <a href=\"tel:0529067101\">052-9067101</a>";
   }
   cityEl.addEventListener("change", regClosedCheck);
   cityEl.addEventListener("change", function(){ if (window.TELEM_GA_SET) TELEM_GA_SET({ form_city: cityEl.value || "" }); }); schoolEl.addEventListener("change", function(){ if (window.TELEM_GA_SET) TELEM_GA_SET({ form_school: schoolEl.value || "" }); });   // נועה 18.11: GA לפי עיר ובית ספר
@@ -2169,7 +2171,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var ri = document.getElementById("regInfo"); if (ri) ri.innerHTML = "<div>" + RH("r.intro_card", "שלום {שם ההורה}, להלן טופס ההרשמה של <b>{שם התלמיד/ה}</b> ל{קורס}.", "פתיחה – הקישור מהכרטיס", { "שם ההורה": d.parent_first || "", "שם התלמיד/ה": d.student_first || "", "קורס": d.course || "" }) + "</div><div class=\"sg-sub\">" + RH("r.intro_card_sub", "הפרטים כבר ממולאים. יש לוודא שהם נכונים, לקרוא את התנאים, לסמן את שני האישורים, לחתום ולשלוח. מילוי הטופס אורך כדקה.", "פתיחה – הקישור מהכרטיס (שורה שנייה)") + "</div>";
   }
   function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function signBad(msg){ var ri = document.getElementById("regInfo"); if (ri) ri.innerHTML = "<div>" + escHtml(msg) + "</div>"; form.hidden = true; }
+  function signBad(msg){ var ri = document.getElementById("regInfo"); if (ri) ri.innerHTML = "<div>" + escHtml(msg) + "</div>"; form.hidden = true; FORM_BAD = true; var cb = document.getElementById("closedBox"); if (cb) cb.hidden = true; }
   // עורך הנוסחים במערכת: הקישור מהכרטיס עם נתוני דוגמה (c=sample, בלי שרת)
   if (PHONE_REG && /[?&]c=sample(&|$)/.test(location.search)) setTimeout(function(){ signFill({ ok: true, registered: !/[?&]unpaid=1/.test(location.search), student_first: "נועה", student_last: "לוי", student_phone: "0500000000", grade: "ז'", class_num: "3", school: (CONFIG.citySchools[cityEl.value] || [""])[0], city: cityEl.value, course: "תרגול שוטף תשפ\"ז", track: "single", subject: "מתמטיקה", parent_first: "מיכל", parent_last: "לוי", parent_phone: "0500000001", parent_email: "parent@example.com" }); }, 300);
   if (SIGN_CODE) {
@@ -2202,7 +2204,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   }
   function regLinkApply(d){
         if (!d || !d.ok) { var why = d && d.reason; if (why === "used" && d.unpaid && d.pay && d.pay.secret) { signBad(""); payResume(document.getElementById("regInfo"), d.pay); return; } signBad(why === "used" ? "ההרשמה בקישור הזה כבר התקבלה. תודה!" : why === "expired" ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "הקישור לא תקין או שכבר אינו בתוקף. לפרטים: 052-9067101"); return; }
-        var put = function(id, v){ var el = document.getElementById(id); if (!el || v == null || v === "") return; if (el.tagName === "SELECT") { if (![].some.call(el.options, function(o){ return o.value === String(v) || o.text === String(v); })) return; } el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); el.dispatchEvent(new Event("input", { bubbles: true })); };
+        LINK = d; var put = function(id, v){ var el = document.getElementById(id); if (!el || v == null || v === "") return; if (el.tagName === "SELECT") { if (![].some.call(el.options, function(o){ return o.value === String(v) || o.text === String(v); })) return; } el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); el.dispatchEvent(new Event("input", { bubbles: true })); };
         put("f-student-first", d.student_first); put("f-student-last", d.student_last); put("f-student-phone", d.student_phone);
         if (d.school) { var se = document.getElementById("f-school"); if (se && [].some.call(se.options, function(o){ return o.value === d.school; })) put("f-school", d.school); else { put("f-school", "אחר"); put("f-school-other", d.school); } }
         put("f-grade", d.grade); put("f-class", d.class_num);
@@ -2214,6 +2216,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
           var pt = qp("t"), ps = qp("s"); if (pt) put("f-subject", pt); if (ps && pt !== "double" && ps !== "מתמטיקה ואנגלית") put("f-subject-choice", ps);
           try { if (pt) trackPickPaint(); } catch(x) {} })();
         if (d.settings) persSetup(d);   // מנ-500 (icredit-86): קישור אישי
+        regClosedCheck();
   }
   form.addEventListener("submit", function(e){
     e.preventDefault();
@@ -2494,8 +2497,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     else if (/invalid phone/.test(m)) topError.textContent = "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.";
     else if (/invalid or used link/.test(m)) topError.textContent = "הקישור כבר שימש להרשמה או שאינו תקין. לפרטים: 052-9067101";
     else if (/link expired/.test(m)) topError.textContent = "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101";
-    else if (/registration closed|unknown or closed track/.test(m)) { var schEl = document.getElementById("f-school"), sch = schEl && schEl.value ? schEl.value : ((document.getElementById("f-city") || {}).value || "");
-      topError.textContent = "ההרשמה לתרגול השוטף" + (sch ? " ב" + sch : "") + " סגורה כרגע.\nלפרטים ניתן להתקשר אלינו: 052-9067101"; topError.style.whiteSpace = "pre-line"; }   // אבטחה (2.11): השרת חוסם הרשמה סגורה
+    else if (/registration closed|unknown or closed track/.test(m)) { topError.textContent = "לא ניתן לשלוח את הטופס במועד זה. לכל שאלה נא לפנות לתלם: 052-9067101"; }   // אבטחה (2.11): השרת חוסם הרשמה סגורה
     else if (/needs review|already registered/.test(m)) {   // נועה 10.11: גם כשכבר קיימת הרשמה פעילה – לדף התודה ("טופס ההרשמה התקבל" + "כבר קיימת הרשמה פעילה… נחזור אליכם"), לא הודעה בתוך הטופס. אבטחה (כל-21): לא מגלים פרטים
       if (had) { prevPayBox(KEPT); return; }   // מנ-878: ההזמנה הקודמת מהדפדפן הזה עוד לא שולמה
       try { sessionStorage.removeItem("reg_summary"); } catch (x) {}

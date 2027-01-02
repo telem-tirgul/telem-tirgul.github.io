@@ -241,6 +241,7 @@
   #groupOptions .opt-title .mt.loc{ font-weight:600; color:var(--ink-soft); font-size:14.5px; }
   .price-option .opt-seats{ font-size:13px; color:var(--ink-soft); font-weight:600; }
   .price-option.full{ opacity:.55; cursor:not-allowed; } .price-option.full .opt-seats{ color:#B3241F; font-weight:800; }
+  html body .mar-notice.mar-ask{ background:#fff; border:none; border-radius:28px 28px 28px 8px; box-shadow:0 14px 34px -22px rgba(62,13,16,.45); padding:22px 18px; color:inherit; font-weight:400; font-size:17px; line-height:1.8; } .mar-ask a{ color:var(--accent); font-weight:800; white-space:nowrap; }
   .mar-notice{ background:#FBEBD2; border:1.5px solid var(--gold-deep); border-radius:10px; padding:12px 14px; color:var(--accent); font-weight:700; margin-bottom:16px; text-align:center; }
 
   .terms-box{
@@ -907,7 +908,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     ["mk.wait_s", "הקבוצה מלאה. נחזור אליכם אם יתפנה מקום", "רשימת המתנה – הסבר מתחת לכותרת", {}, []],
     ["mar.seats", "נותרו {מקומות} מקומות", "מעט מקומות (5 או פחות)", { "מקומות": "כמה מקומות נשארו בקבוצה" }, ["מקומות"]],
     ["mar.price_one", "מחיר המרתון", "שם הסכום (כשיש מחיר אחד)", {}, []],
-    ["mar.closed", "ההרשמה למרתון זה סגורה. לפרטים: 052-9067101", "הודעה – מרתון סגור", {}, []],
+    ["mar.ask", "לכל שאלה נא לפנות לתלם: 052-9067101", "הודעה – מרתון סגור", {}, []],
     ["mar.oldlink", "קישור זה אינו מעודכן. לקבלת קישור להרשמה: 052-9067101", "הודעה – קישור ישן", {}, []],
     // נועה 7.11: כפתור השליחה – עריך (כמו בטופס ההרשמה)
     ["mar.btn_card", "שליחה ומעבר לתשלום מאובטח ←", "כפתור השליחה – אשראי", {}, [], true],
@@ -987,6 +988,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   function marLoadFail(){ marNotice("לא ניתן היה לטעון את הטופס. נא לבדוק את החיבור לאינטרנט ולנסות שוב."); var n = document.getElementById("marNotice"), b = document.createElement("button");
     b.type = "button"; b.textContent = "ניסיון נוסף"; b.style.cssText = "display:block;margin:12px auto 0;min-height:46px;padding:0 24px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.onclick = function(){ location.reload(); };
     n.appendChild(b); form.hidden = true; submitBtn.disabled = true; MAR_BLOCKED = true; }
+  // 5.27.42: מרתון סגור – אותו כרטיס כמו בטופס ההרשמה, והטלפון לחיץ
+  function marAskLook(){ var n = document.getElementById("marNotice"), t = n.textContent, i = t.indexOf("052-9067101"); n.classList.add("mar-ask"); if (i < 0) return;
+    var a = document.createElement("a"); a.href = "tel:0529067101"; a.dir = "ltr"; a.textContent = "052-9067101"; n.textContent = t.slice(0, i); n.appendChild(a); n.appendChild(document.createTextNode(t.slice(i + 11))); }
   function marNotice(text){
     var n = document.getElementById("marNotice");
     if (!n) { n = document.createElement("div"); n.id = "marNotice"; n.className = "mar-notice"; form.parentNode.insertBefore(n, form); }
@@ -1089,7 +1093,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         if (m === false) { if (!MARATHON) marLoadFail(); return; }   // 5.27.41 (ב5): תקלת רשת / שרת – לא "ההרשמה סגורה"
         MARATHON = m || null;
         if (/[?&]closed=1(&|$)/.test(location.search) && /[?&](preview|txedit)=1(&|$)/.test(location.search)) MARATHON = null;   // נועה 7.11: תצוגה של "ההרשמה סגורה" (בנוסחי הטפסים)
-        if (!MARATHON) { marNotice(ttx("mar.closed")); document.getElementById("groupOptions").innerHTML = ""; submitBtn.disabled = true; MAR_BLOCKED = true;
+        if (!MARATHON) { marNotice(ttx("mar.ask")); marAskLook(); document.getElementById("groupOptions").innerHTML = ""; submitBtn.disabled = true; MAR_BLOCKED = true;
           form.hidden = true; return; }   // תלם 5.19.38: סגור - רק ההודעה, בלי שום תוכן
         lockSchool(MARATHON.school || "");
         // נועה 29.10 (GA): לדעת לאיזה מרתון נכנסו – בית ספר, שכבה, עיר (לא פרטים אישיים). גם על השארת פרטים / הרשמה בהמשך
