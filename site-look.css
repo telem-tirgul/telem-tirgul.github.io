@@ -30,7 +30,7 @@ html body :is(fieldset, .sec-card, .pay-card){ background:#fff !important; borde
   box-shadow:0 14px 34px -22px rgba(62,13,16,.45) !important; padding:22px 24px 12px !important; margin-bottom:14px !important; }
 html body :is(fieldset, .sec-card, .pay-card, .intro){ margin-inline:6px !important; }
 html body fieldset > legend{ float:right; width:100%; padding:0 0 12px !important; margin-bottom:14px !important; display:flex; align-items:center; gap:10px; }
-html body fieldset > legend + *{ clear:both; }
+html body fieldset > *:not(legend){ clear:both; }   /* כל השדות, לא רק הראשון: בטופס השיבוץ "שם בית הספר" התכווץ אחרי בחירת עיר (מנ-885) */
 html body :is(fieldset > legend, .sec-card > .sec-h, .pay-card > .card-title){ border-bottom:2px solid #F3E3C3 !important; font-family:'Heebo',sans-serif !important; font-weight:900 !important;
   color:#5A1216 !important; font-size:20px !important; }
 html body :is(fieldset > legend, .sec-card > .sec-h, .pay-card > .card-title)::before{ background:#5A1216 !important; color:#fff !important; width:32px !important; height:32px !important; font-size:15px !important; }
