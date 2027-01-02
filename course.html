@@ -603,6 +603,7 @@
 
   <div class="top-error" id="topError" role="alert" style="display:none;">נא להשלים את הפרטים החסרים ולתקן את השדות המסומנים, ולאחר מכן לשלוח שוב.</div>
   <div class="mar-info" id="crsLoading"><div>טוען את פרטי הקורס…</div></div>
+  <div class="mar-info" id="crsFail" role="alert" hidden><div class="mar-info-title">לא ניתן היה לטעון את הטופס</div><div>נא לבדוק את החיבור לאינטרנט ולנסות שוב.</div><button type="button" id="crsRetry" style="margin-top:12px;min-height:46px;padding:0 24px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;">ניסיון נוסף</button></div>
   <div class="mar-info" id="crsClosed" hidden><div class="mar-info-title">ההרשמה לקורס סגורה</div><div>לפרטים: <a href="tel:0529067101">052-9067101</a></div></div>
   <fieldset id="fsPick" hidden><legend>בחירת קורס</legend><div class="field" id="field-pick"><div class="price-options" id="pickOpts"></div><div class="error-msg">יש לבחור קורס</div></div></fieldset>
 
@@ -663,7 +664,7 @@
     <div class="terms-box" id="termsBox" tabindex="0" role="region" aria-label="תנאי ההתקשרות"></div>
     <div class="consents-box">
       <label class="consent" id="field-terms-consent"><input type="checkbox" id="f-terms-consent" required><span>קראתי את תנאי ההתקשרות המפורטים למעלה ואני מסכים/ה להם</span></label>
-      <label class="consent" id="field-consent"><input type="checkbox" id="f-consent" required><span>אני מאשר/ת שהפרטים נכונים</span></label>
+      <label class="consent" id="field-consent"><input type="checkbox" id="f-consent" required><span id="consentText">אני מאשר/ת שהפרטים נכונים</span></label>
     </div>
     <div class="sig-wrap" id="field-signature">
       <span class="sig-lbl">חתימת ההורה <span class="req">*</span></span>
@@ -700,11 +701,19 @@
   const ch = (k) => !!(C && C.choices && C.choices[k]);
   function mainProd(){ const ps = (C.products || []).filter((p) => p.kind === "main"); return ch("product") ? ps.find((p) => String(p.id) === val("prod")) : ps[0]; }
   function items(){ const p = mainProd(), early = C.early; const fee = (C.products || []).filter((x) => x.kind === "fee");
-    return (p ? [p] : []).concat(fee).map((x) => ({ label: x.label, price: early && x.early_price != null ? Number(x.early_price) : Number(x.price) })); }
+    return (p ? [p] : []).concat(fee).map((x) => ({ label: x.label, per: x.per, price: early && x.early_price != null ? Number(x.early_price) : Number(x.price) })); }
   const CREDIT = ["once", "installments", "monthly"];
+  // 5.27.41 (נועה 2.1.2027): "קורס חדש רק אם יש הוראת קבע. גם תוסיף אותו נוסח… אם יש תשלומים אז אפשר נוסח לתשלומים. בשפה גבוהה"
+  function moPrice(){ const x = (payNote && paySame() && MO_SRV) || items().find((i) => i.per === "month"); return x ? Number(x.price) : 0; }
+  function paintConsent(){ const pm = val("paymode"), n = pm === "installments" ? Number($("f-inst").value) || 1 : 1, el = $("consentText");
+    const t = pm === "monthly" ? "אני מאשר/ת שהפרטים נכונים, מסכים/ה להמשך לעמוד התשלום המאובטח, ומאשר/ת בזאת חיוב מיידי של הסכום לתשלום היום בכרטיס האשראי, וכן הקמת הוראת קבע לחיוב חודשי אוטומטי באותו כרטיס בסכום ובמועדים המפורטים למעלה" + (C.monthly && C.monthly.last ? ", עד " + dm(C.monthly.last) + " (כולל)." : ".")
+      : n > 1 ? "אני מאשר/ת שהפרטים נכונים, מסכים/ה להמשך לעמוד התשלום המאובטח, ומאשר/ת בזאת את חיוב כרטיס האשראי במלוא הסכום המפורט למעלה, בפריסה ל-" + n + " תשלומים."
+      : "אני מאשר/ת שהפרטים נכונים";
+    if (el.textContent !== t) { el.textContent = t; $("f-consent").checked = false; } }   // נוסח אחר – צריך אישור חדש
   function paintPm(){ const pm = val("paymode"), mx = Math.min(12, Number(C.max_installments) || 1), mo = C.monthly || {};
     $("instBox").hidden = pm !== "installments"; if (pm === "installments" && !$("f-inst").options.length) $("f-inst").innerHTML = Array.from({ length: mx }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
-    $("moNote").hidden = pm !== "monthly"; if (pm === "monthly") $("moNote").textContent = mo.last ? `החיוב הראשון היום, ואחר כך חיוב חודשי${mo.day ? " ב-" + mo.day + " בכל חודש" : ""} עד ${dm(mo.last)}.` : "";
+    $("moNote").hidden = pm !== "monthly"; if (pm === "monthly") $("moNote").innerHTML = `<div>הסכום החודשי: <b>${nis(moPrice())}</b></div><div>החיוב הראשון היום, ואחר כך חיוב חודשי${mo.day ? " ב-" + esc(mo.day) + " בכל חודש" : ""}${mo.last ? " עד " + dm(mo.last) : ""}.</div>`;
+    paintConsent();
     submitBtn.textContent = CREDIT.includes(pm) ? "שליחה ומעבר לתשלום" : "שליחת ההרשמה"; }
   function paintAmount(){ const own = items(), srv = payNote && payAmt && paySame(), it = srv ? [] : own, sum = srv ? payAmt : own.reduce((a, x) => a + x.price, 0);   // 5.27.40 (ב6): ההזמנה נשמרה בסכום אחר – הסכום של השרת
     $("amountDisplay").textContent = nis(sum); $("sidePrice").textContent = nis(sum);
@@ -743,7 +752,7 @@
       + '<div class="field" id="instBox" hidden><label for="f-inst">מספר התשלומים</label><select id="f-inst"></select></div><div class="hint" id="moNote" hidden></div>';
     paintPm();
     $("termsBox").innerHTML = tx.terms ? esc(tx.terms).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("") : "<p>תנאי ההתקשרות של תלם – המרכז לשיעורי תרגול.</p>";
-    form.addEventListener("change", (e) => { if (e.target.name === "prod") paintAmount(); if (e.target.name === "prod" || e.target.name === "subj") hakShow(); if (e.target.id === "f-school") hakLoad(); if (e.target.name === "paymode") paintPm(); const f = e.target.closest(".field, .pay-method"); if (f) f.classList.remove("invalid"); });
+    form.addEventListener("change", (e) => { if (e.target.name === "prod") { paintAmount(); paintPm(); } if (e.target.id === "f-inst") paintConsent(); if (e.target.name === "prod" || e.target.name === "subj") hakShow(); if (e.target.id === "f-school") hakLoad(); if (e.target.name === "paymode") paintPm(); const f = e.target.closest(".field, .pay-method"); if (f) f.classList.remove("invalid"); });
     paintAmount(); hakShow(); hakLoad(); $("crsLoading").hidden = true;
     if (!C.reg_open && !PREVIEW) { $("crsClosed").hidden = false; return; }
     form.hidden = false; window.TELEM_GA && TELEM_GA("form_start", { form: "course" });
@@ -751,14 +760,16 @@
   // 224 (נועה 25.11): המתג "💳 אשראי בטפסים" במערכת הניהול – course === false → בלי אשראי באתר (כמו במרתון)
   let CREDIT_OFF = false;
   const creditP = rpc("forms_credit_public", {}).then((d) => { CREDIT_OFF = !!(d && d.course === false); }).catch(() => {});
-  function load(code){ CODE = code; return Promise.all([rpc("course_form_public", { p_code: code }), creditP]).then(([c]) => { if (!c) throw new Error("not found"); C = c; render(); }); }
+  function load(code){ CODE = code; return Promise.all([rpc("course_form_public", { p_code: code }), creditP]).then(([c]) => { if (!c) { $("crsLoading").hidden = true; $("crsClosed").hidden = false; return; } C = c; render(); }).catch(loadFail); }
+  function loadFail(){ $("crsLoading").hidden = true; $("crsFail").hidden = false; }   // 5.27.41 (ב5): תקלת רשת / שרת – לא "ההרשמה סגורה"
+  $("crsRetry").addEventListener("click", () => location.reload());
   function start(){
-    if (CODE) return load(CODE).catch(() => { $("crsLoading").hidden = true; $("crsClosed").hidden = false; });
+    if (CODE) return load(CODE);
     const city = Q.get("city"); if (!city) { $("crsLoading").hidden = true; $("crsClosed").hidden = false; return; }
     rpc("courses_open_public", { p_city: city, p_type: Q.get("type") ? Number(Q.get("type")) : null }).then((list) => { $("crsLoading").hidden = true;
       if (!list || !list.length) { $("crsClosed").hidden = false; return; } if (list.length === 1) return load(list[0].code);
       $("fsPick").hidden = false; $("pickOpts").innerHTML = list.map((x) => opt("pick", x.code, esc(x.name), esc([x.school, x.date_from ? dm(x.date_from) + (x.date_to ? "–" + dm(x.date_to) : "") : ""].filter(Boolean).join(" · ")))).join("");
-      $("pickOpts").addEventListener("change", (e) => { $("fsPick").hidden = true; $("crsLoading").hidden = false; load(e.target.value); }); });
+      $("pickOpts").addEventListener("change", (e) => { $("fsPick").hidden = true; $("crsLoading").hidden = false; load(e.target.value); }); }).catch(loadFail);
   }
 
   // ---- חתימה (כמו בטופס המרתון) ----
@@ -821,7 +832,7 @@
   // 3ב/3ג: מעבר לתשלום באיקרדיט (כמו במרתון). הדפדפן שולח רק מספר הזמנה + סוד; הסכום נקבע בשרת (icredit-pay).
   // אם פתיחת עמוד התשלום נכשלה – ההרשמה כבר שמורה; לחיצה נוספת רק פותחת שוב את עמוד התשלום.
   function safePayUrl(u){ try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch (e) { return null; } }
-  let pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, payNote = "";
+  let MO_SRV = null, pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, payNote = "";
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
@@ -906,7 +917,7 @@
         : "בהתאם לרישומים במערכת, הסכום לתשלום הוא " + AMT(srvAmt) + " (ולא " + AMT(sum) + " כפי שצוין בטופס). לבירורים: 052-9067101.") : "";
       if (note) try { sessionStorage.setItem("reg_summary", JSON.stringify(Object.assign(summary, { amount_note: note }))); } catch (er) {}
       if (note && CREDIT.includes(pm) && r && r.order_id && r.pay_secret) {
-        pendingPay = { kind: "course", id: String(r.order_id), secret: r.pay_secret }; prevPay = null; payAmt = srvAmt; payNote = " הסכום לתשלום: " + AMT(srvAmt) + "."; paintAmount(); subFree();
+        pendingPay = { kind: "course", id: String(r.order_id), secret: r.pay_secret }; prevPay = null; payAmt = srvAmt; payNote = " הסכום לתשלום: " + AMT(srvAmt) + "."; MO_SRV = (r.items || []).find((x) => x.per === "month") || null; paintAmount(); if (pm === "monthly") paintPm(); subFree();
         topError.style.display = "block"; topError.classList.add("amt-note"); topError.textContent = "";
         const t = document.createElement("div"), b = document.createElement("button"); t.textContent = "ההרשמה נקלטה בהצלחה. " + note; b.type = "button"; b.textContent = "המשך לתשלום";
         b.style.cssText = "display:block;width:100%;min-height:46px;margin-top:12px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.onclick = () => submitBtn.click();
@@ -919,7 +930,8 @@
         if (pp && pp.kind === "course" && pp.id && pp.secret && rs && rs.kind === "course" && rs.event === summary.event && rs.name === summary.name) { pendingPay = pp; paySent = ""; payAmt = Number(rs.amount) || null; } } catch (er) {} }
       if (pendingPay && /already registered|needs review/.test(m)) { prevPayBox("ההרשמה שלכם כבר שמורה לתשלום באשראי, והשינוי האחרון לא נשמר. לתשלום טלפוני או לתיקון פרטים: 052-9067101.", "המשך לתשלום באשראי"); return; }
       if (/already registered/.test(m)) { try { sessionStorage.setItem("reg_already", JSON.stringify({ kind: "course", name: summary.name, event: C.name })); } catch (er) {} location.href = tyUrl("already=1&k=course"); return; }
-      const k = Object.keys(ERR).find((x) => m.indexOf(x) >= 0); topError.textContent = k ? ERR[k] : "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101.";
+      const k = Object.keys(ERR).find((x) => m.indexOf(x) >= 0); const lost = !k && (err instanceof TypeError || /^HTTP 5\d\d$/.test(m));   // 5.27.41 (ב2): התשובה לא הגיעה. שליחה חוזרת מעדכנת את אותה הרשמה
+      topError.textContent = k ? ERR[k] : lost ? "לא התקבלה תשובה מהשרת, וייתכן שההרשמה נשמרה. ניתן ללחוץ שוב על כפתור השליחה; לא תיווצר הרשמה כפולה." : "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101.";
       topError.style.display = "block"; topError.scrollIntoView({ behavior: "smooth", block: "center" }); subFree();
       window.TELEM_GA && TELEM_GA("form_error", { form: "course", reason: k || "server" }); });
   });

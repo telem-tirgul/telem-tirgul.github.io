@@ -984,6 +984,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     el.value = school; el.readOnly = true; el.classList.add("locked");
     if (!el.parentNode.querySelector(".lock-note")) { var note = document.createElement("div"); note.className = "lock-note"; note.textContent = "בית הספר נקבע בהתאם לקישור שקיבלתם"; el.parentNode.appendChild(note); }
   }
+  function marLoadFail(){ marNotice("לא ניתן היה לטעון את הטופס. נא לבדוק את החיבור לאינטרנט ולנסות שוב."); var n = document.getElementById("marNotice"), b = document.createElement("button");
+    b.type = "button"; b.textContent = "ניסיון נוסף"; b.style.cssText = "display:block;margin:12px auto 0;min-height:46px;padding:0 24px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.onclick = function(){ location.reload(); };
+    n.appendChild(b); form.hidden = true; submitBtn.disabled = true; MAR_BLOCKED = true; }
   function marNotice(text){
     var n = document.getElementById("marNotice");
     if (!n) { n = document.createElement("div"); n.id = "marNotice"; n.className = "mar-notice"; form.parentNode.insertBefore(n, form); }
@@ -1082,7 +1085,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (s.anonKey.indexOf("eyJ") === 0) headers["Authorization"] = "Bearer " + s.anonKey;
     // 5.19.100: מחכים גם לנוסחים מהמערכת (בכניסה הראשונה), כדי שהטקסט שנבנה מהמרתון ייצא בנוסח שפורסם
     return Promise.all([fetch(s.url + "/rest/v1/rpc/marathon_public", { method: "POST", headers: headers, body: JSON.stringify({ p_code: MARATHON_CODE }) })
-      .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }), window.TX && window.TX.ready]).then(function(a){ var m = a[0];
+      .then(function(r){ return r.ok ? r.json() : false; }).catch(function(){ return false; }), window.TX && window.TX.ready]).then(function(a){ var m = a[0];
+        if (m === false) { if (!MARATHON) marLoadFail(); return; }   // 5.27.41 (ב5): תקלת רשת / שרת – לא "ההרשמה סגורה"
         MARATHON = m || null;
         if (/[?&]closed=1(&|$)/.test(location.search) && /[?&](preview|txedit)=1(&|$)/.test(location.search)) MARATHON = null;   // נועה 7.11: תצוגה של "ההרשמה סגורה" (בנוסחי הטפסים)
         if (!MARATHON) { marNotice(ttx("mar.closed")); document.getElementById("groupOptions").innerHTML = ""; submitBtn.disabled = true; MAR_BLOCKED = true;
@@ -1589,12 +1593,15 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     });
   }
 
+  // 5.27.41 (ב2): התשובה לא הגיעה (ניתוק / 502–504) – ייתכן שההרשמה נשמרה. שגיאה שהשרת החזיר במפורש = לא נשמרה
+  function lostRes(err){ var m = String((err && err.message) || ""); return err instanceof TypeError || /^HTTP 5\d\d$/.test(m); }
   function showSubmitError(err){
     var had = !!prevPay; payKeep();
     topError.textContent = "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו.";
     // 5.19.53: הודעות מהבדיקה בשרת (form-submit)
     var m = String((err && err.message) || "");
-    if (/bot_check/.test(m)) topError.textContent = "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה; אם התקלה חוזרת, ניתן לפנות אלינו בטלפון 052-9067101.";
+    if (lostRes(err)) topError.textContent = "לא התקבלה תשובה מהשרת, וייתכן שההרשמה נשמרה. לפני שליחה חוזרת, נא לברר זאת בטלפון 052-9067101.";
+    else if (/bot_check/.test(m)) topError.textContent = "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה; אם התקלה חוזרת, ניתן לפנות אלינו בטלפון 052-9067101.";
     else if (/too many attempts/.test(m)) topError.textContent = "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.";
     else if (/form too large/.test(m)) topError.textContent = "לא ניתן לשלוח את הטופס, ככל הנראה בשל גודל החתימה. נא למחוק את החתימה, לחתום מחדש ולשלוח.";
     else if (/invalid phone/.test(m)) topError.textContent = "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.";
@@ -2038,9 +2045,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         return;
       }
       // מנ-878: קישור אישי – התשובה לשליחה הראשונה אבדה, וההרשמה כבר נשמרה: לתשלום שלה, כמו בטופס ההרשמה
-      if (MREG && /server error|invalid or used link/.test(String(err && err.message || ""))) {
+      if (MREG && (lostRes(err) || /server error|invalid or used link/.test(String(err && err.message || "")))) {
         fetch(CONFIG.supabase.url + "/rest/v1/rpc/reg_link_get", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: MREG }) })
-          .then(function(r){ return r.json(); }).then(function(d){ if (d && d.reason === "used" && d.unpaid && d.pay && d.pay.secret) { sending = false; regUnpaid(d.pay); } else if (d && d.ok === false && d.reason === "used") goTop(tyUrl("review=1")); else showSubmitError(err); }, function(){ showSubmitError(err); });
+          .then(function(r){ return r.json(); }).then(function(d){ if (d && d.reason === "used" && d.unpaid && d.pay && d.pay.secret) { sending = false; regUnpaid(d.pay); } else if (d && d.ok === false && d.reason === "used") goTop(tyUrl("review=1")); else showSubmitError(d && d.ok ? null : err); }, function(){ showSubmitError(err); });
         return; }
       showSubmitError(err);
     });

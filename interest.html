@@ -940,7 +940,8 @@ $("intForm").addEventListener("submit", function(e){
     const wc = $("f-city").value, wsch = $("f-school").value;
     if (wc && wsch && wsch !== "אחר") callSupabase("school_wa_public", { p_city: wc, p_school: wsch }, true).then(u => { if (typeof u !== "string" || !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(u)) return; $("waSch").textContent = wsch; $("waBtn").href = u; $("waJoin").hidden = false; }).catch(() => {}); };
   if (PREVIEW) { setTimeout(done, 400); return; }
-  callSupabase("submit_interest", payload).then(done).catch(function(){ $("topError").textContent = "לא ניתן היה לשלוח את הטופס. נא לנסות שוב בעוד מספר רגעים, או לפנות אלינו בטלפון 052-9067101."; $("topError").style.display = "block"; btn.disabled = false; btn.innerHTML = btn.__lbl || "שליחה"; });
+  callSupabase("submit_interest", payload).then(done).catch(function(err){ const lost = err instanceof TypeError || /^HTTP 5(0[2-4]|2\d)$/.test(String(err && err.message || ""));   /* 5.27.41 (ב2) */
+    $("topError").textContent = lost ? "לא התקבלה תשובה מהשרת, וייתכן שהפנייה נשמרה. לפני שליחה חוזרת, נא לברר זאת בטלפון 052-9067101." : "לא ניתן היה לשלוח את הטופס. נא לנסות שוב בעוד מספר רגעים, או לפנות אלינו בטלפון 052-9067101."; $("topError").style.display = "block"; btn.disabled = false; btn.innerHTML = btn.__lbl || "שליחה"; });
 });
 })();
 </script>

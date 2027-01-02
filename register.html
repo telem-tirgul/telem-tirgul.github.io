@@ -2095,7 +2095,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (SIGN_CODE) return;   // 5.27.40 (ב4): חתימה של מי שכבר רשום/ה – גם כשההרשמה בעיר / במסלול סגורה (השרת לא חוסם)
     var c = cityEl.value, x = REG_OPEN && c && REG_OPEN[c], prev = /[?&]preview=1(&|$)/.test(location.search), closed = (!!(x && x.registerOpen === false) && !prev) || (prev && /[?&]closed=1(&|$)/.test(location.search));   // נועה 7.11: תצוגה של "ההרשמה סגורה" בנוסחי הטפסים
     // 5.19.56 (קובץ 72): מסלול סגור - לא מופיע לבחירה; קישור למסלול סגור / כל המסלולים סגורים = הטופס סגור
-    var shut = (x && Array.isArray(x.registerClosedTracks) && !prev) ? x.registerClosedTracks : [], linkTrk = (location.search.match(/[?&]track=([^&]+)/) || [])[1];
+    var shut = (x && Array.isArray(x.registerClosedTracks) && !prev && !REG_CODE) ?   /* 5.27.41 (ב1): קישור אישי – מסלול סגור לא חוסם, כמו בשרת */ x.registerClosedTracks : [], linkTrk = (location.search.match(/[?&]track=([^&]+)/) || [])[1];
     linkTrk = linkTrk ? decodeURIComponent(linkTrk) : "";
     [].forEach.call(subjectEl.options, function(o){ if (!o.value) return; var off = shut.indexOf(o.value) >= 0; o.disabled = off; o.hidden = off; });
     if (shut.indexOf(subjectEl.value) >= 0) { subjectEl.value = ""; subjectEl.dispatchEvent(new Event("change")); }
@@ -2385,9 +2385,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     }).catch(function(err){
       console.error("submit_registration failed:", err);
       // נועה 10.11: שליחה חוזרת של קישור אישי שכבר נרשם (השרת מחזיר "server error") – לדף התודה, כמו "כבר קיימת הרשמה"
-      if (REG_CODE && /server error|invalid or used link/.test(String(err && err.message || ""))) {
+      if (REG_CODE && (lostRes(err) || /server error|invalid or used link/.test(String(err && err.message || "")))) {
         fetch(CONFIG.supabase.url + "/rest/v1/rpc/reg_link_get", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: REG_CODE }) })
-          .then(function(r){ return r.json(); }).then(function(d){ if (d && d.reason === "used" && d.unpaid && d.pay && d.pay.secret) { sending = false; signBad(""); payResume(document.getElementById("regInfo"), d.pay); document.getElementById("regInfo").scrollIntoView({ block: "center" }); } else if (d && d.ok === false && d.reason === "used") location.href = "thank-you.html?review=1"; else showSubmitError(err); }, function(){ showSubmitError(err); });
+          .then(function(r){ return r.json(); }).then(function(d){ if (d && d.reason === "used" && d.unpaid && d.pay && d.pay.secret) { sending = false; signBad(""); payResume(document.getElementById("regInfo"), d.pay); document.getElementById("regInfo").scrollIntoView({ block: "center" }); } else if (d && d.ok === false && d.reason === "used") location.href = "thank-you.html?review=1"; else showSubmitError(d && d.ok ? null : err); }, function(){ showSubmitError(err); });
         return; }
       showSubmitError(err);
     });
@@ -2480,12 +2480,15 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     });
   }
 
+  // 5.27.41 (ב2): התשובה לא הגיעה (ניתוק / 502–504) – ייתכן שההרשמה נשמרה. שגיאה שהשרת החזיר במפורש = לא נשמרה
+  function lostRes(err){ var m = String((err && err.message) || ""); return err instanceof TypeError || /^HTTP 5\d\d$/.test(m); }
   function showSubmitError(err){
     var had = !!prevPay; payKeep();
     topError.textContent = "לא ניתן היה לשמור את ההרשמה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו.";
     // 5.19.53: הודעות מהבדיקה בשרת (form-submit)
     var m = String((err && err.message) || "");
-    if (/bot_check/.test(m)) topError.textContent = "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה; אם התקלה חוזרת, ניתן לפנות אלינו בטלפון 052-9067101.";
+    if (lostRes(err)) topError.textContent = "לא התקבלה תשובה מהשרת, וייתכן שההרשמה נשמרה. לפני שליחה חוזרת, נא לברר זאת בטלפון 052-9067101.";
+    else if (/bot_check/.test(m)) topError.textContent = "לא ניתן היה לאמת את השליחה. נא ללחוץ שוב על כפתור השליחה; אם התקלה חוזרת, ניתן לפנות אלינו בטלפון 052-9067101.";
     else if (/too many attempts/.test(m)) topError.textContent = "נרשמו ניסיונות שליחה רבים מדי. נא לנסות שוב בעוד מספר דקות.";
     else if (/form too large/.test(m)) topError.textContent = "לא ניתן לשלוח את הטופס, ככל הנראה בשל גודל החתימה. נא למחוק את החתימה, לחתום מחדש ולשלוח.";
     else if (/invalid phone/.test(m)) topError.textContent = "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.";
