@@ -1563,6 +1563,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (!tr) { PERS.st = "track"; persDone(); return; }
     if (q0 && q0.now && tr === t0 && (su === s0 || !su)) { PERS.quote = q0; PERS.st = ""; persDone(); return; }
     if (tr !== "double" && !su) { PERS.st = "subject"; persDone(); return; }
+    if (EXPLICIT_PREVIEW) { PERS.st = "pv"; persDone(); return; }   // בתצוגה מקדימה אין קוד קישור – לא פונים לשרת
     PERS.st = "load"; persDone();
     var end = function(q, why){ if (id !== PERS.req) return; clearTimeout(to); PERS.req++; if (q) { PERS.quote = q; PERS.st = ""; } else { PERS.st = "err"; PERS.why = why || ""; } persDone(); };
     var to = setTimeout(function(){ end(null); }, 15000);
@@ -1570,12 +1571,13 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       .then(function(r){ return r.json().then(function(d){ return r.ok ? d : null; }); })
       .then(function(d){ var q = d && d.ok && d.quote; end(q && q.now && isFinite(Number(q.now.total)) ? q : null, d && d.reason); }, function(){ end(null); });
   }
-  function persWait(){ return !!(PERS && (PERS.st === "load" || PERS.st === "err")); }
+  function persWait(){ return !!(PERS && (PERS.st === "load" || PERS.st === "err" || PERS.st === "pv")); }
   function persDone(){ persPaint(); try { updateSubmitAvailability(); } catch(x) {} }
   function persNote(){
     var b = document.getElementById("persQ"); if (!persWait()) { if (b) b.hidden = true; return; }
     if (!b) { var po = document.querySelector(".pay-once"); b = document.createElement("div"); b.id = "persQ"; b.className = "pers-q"; b.setAttribute("role", "status"); po.parentNode.insertBefore(b, po.nextSibling); }
     b.hidden = false; b.classList.toggle("bad", PERS.st === "err"); b.textContent = "";
+    if (PERS.st === "pv") { b.textContent = "תצוגה מקדימה: בקישור עצמו הסכום יתעדכן כאן בהתאם לבחירה."; return; }
     if (PERS.st === "load") { b.textContent = "הסכום מתעדכן בהתאם לבחירתכם. נא להמתין."; return; }
     var t = document.createElement("div"), gone = /^(used|expired|cancelled|invalid)$/.test(PERS.why); b.appendChild(t);
     t.textContent = PERS.why === "expired" ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : PERS.why === "used" ? "ההרשמה בקישור הזה כבר התקבלה. לפרטים: 052-9067101" : gone ? "הקישור לא תקין או שכבר אינו בתוקף. לפרטים: 052-9067101"
@@ -1602,7 +1604,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (!row2) { var po = document.querySelector(".pay-once"); row2 = document.createElement("div"); row2.className = "pay-once"; row2.id = "trial2Row"; row2.style.marginTop = "10px";
       row2.innerHTML = '<div class="amount-breakdown" id="trial2Bd"></div><div class="amount-row"><span id="trial2Label"></span><strong id="trial2Amount"></strong></div>'; if (po) po.parentNode.insertBefore(row2, po.nextSibling); }
     row2.style.display = "none"; amountBreakdown.textContent = "";
-    if (!q || !q.now) { amountDisplay.textContent = PERS.st === "load" ? "הסכום מתעדכן…" : PERS.st === "err" ? "הסכום לא נטען" : PERS.st === "subject" ? "יש לבחור מקצוע" : "יש לבחור מסלול"; amountDisplay.classList.add("ph"); recurRow(false); return; }
+    if (!q || !q.now) { amountDisplay.textContent = PERS.st === "load" ? "הסכום מתעדכן…" : PERS.st === "err" ? "הסכום לא נטען" : PERS.st === "pv" ? "לפי הבחירה" : PERS.settings.payment === false ? "ללא תשלום" : PERS.st === "subject" ? "יש לבחור מקצוע" : "יש לבחור מסלול"; amountDisplay.classList.add("ph"); recurRow(false); return; }
     var rows = function(box, items){ (items || []).forEach(function(it){ var d = document.createElement("div"); d.className = "bd-row"; var a = document.createElement("span"); a.textContent = it.description || ""; var b = document.createElement("b"); b.textContent = nis(it.amount); d.appendChild(a); d.appendChild(b); box.appendChild(d); if (it.key === "reg_fee") juneMark(d, "reg"); else if (it.key === "materials") juneMark(d, "mat"); }); };
     amountDisplay.textContent = nis(q.now.total); amountDisplay.classList.remove("ph"); rows(amountBreakdown, q.now.items);
     var sc = q.schedule || [], mo = q.monthly || {}, first = sc[0], firstX = first && ((first.items || []).length > 1 || Number(first.amount) !== Number(mo.amount));
