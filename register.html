@@ -2108,7 +2108,12 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     box.hidden = !closed; form.hidden = closed; var ri0 = document.getElementById("regInfo"); if (ri0) ri0.hidden = closed;   // בלי "יש למלא את הפרטים" כשאין טופס
     // נועה 2.1: בלי "ההרשמה סגורה". מפתח חדש (היה r.closed) – שנוסח ישן שפורסם ב"נוסחי הטפסים" לא יוצג במקומו
     if (closed) box.innerHTML = window.TX && TX.h ? TX.h("r.ask", "לכל שאלה נא לפנות לתלם: <a href=\"tel:0529067101\">052-9067101</a>", "הודעה – כשאין הרשמה", "הודעה כשאין הרשמה", {}) : "לכל שאלה נא לפנות לתלם: <a href=\"tel:0529067101\">052-9067101</a>";
+    if (closed && !prev && !/[?&]city=/.test(location.search)) otherCity(box);
   }
+  // העיר נבחרה בטופס (לא בקישור): אפשר לחזור ולבחור עיר אחרת
+  function otherCity(box){ var b = document.createElement("button"); b.type = "button"; b.id = "otherCity"; b.textContent = "בחירת עיר אחרת";
+    b.style.cssText = "display:block;margin:10px auto 0;min-height:44px;background:none;border:0;color:#5A1216;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;";
+    b.onclick = function(){ cityEl.value = ""; cityEl.dispatchEvent(new Event("change", { bubbles: true })); }; box.appendChild(b); }
   cityEl.addEventListener("change", regClosedCheck);
   cityEl.addEventListener("change", function(){ if (window.TELEM_GA_SET) TELEM_GA_SET({ form_city: cityEl.value || "" }); }); schoolEl.addEventListener("change", function(){ if (window.TELEM_GA_SET) TELEM_GA_SET({ form_school: schoolEl.value || "" }); });   // נועה 18.11: GA לפי עיר ובית ספר
   updateSubjectChoiceVisibility();
@@ -2195,7 +2200,9 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   var REG_CODE = (location.search.match(/[?&]r=([0-9A-Za-z]{32})(?:&|$)/) || [])[1] || "";
   if (REG_CODE) {
     fetch(CONFIG.supabase.url + "/rest/v1/rpc/reg_link_get", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: REG_CODE }) })
-      .then(function(r){ return r.json(); }).then(regLinkApply).catch(function(){});
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(regLinkApply, function(){   // 5.27.42: תקלת רשת – הודעה ו"ניסיון נוסף" (כמו במרתון), לא טופס ריק
+        signBad("לא ניתן היה לטעון את הטופס. נא לבדוק את החיבור לאינטרנט ולנסות שוב."); var b = document.createElement("button"); b.type = "button"; b.id = "linkRetry"; b.textContent = "ניסיון נוסף";
+        b.style.cssText = "display:block;margin:12px auto 0;min-height:46px;padding:0 24px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.onclick = function(){ location.reload(); }; document.getElementById("regInfo").appendChild(b); });
   }
   // נועה 22.11: "תצוגה מקדימה אמיתית של הטופס" – מערכת הניהול (חלון הקישור האישי) שולחת את נתוני הקישור, והטופס מוצג בדיוק כמו להורה (preview=1 – שום דבר לא נשמר)
   if (EXPLICIT_PREVIEW && /[?&]plpv=1(&|$)/.test(location.search)) {
@@ -2497,7 +2504,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     else if (/invalid phone/.test(m)) topError.textContent = "מספר הטלפון לא תקין. נא לבדוק ולשלוח שוב.";
     else if (/invalid or used link/.test(m)) topError.textContent = "הקישור כבר שימש להרשמה או שאינו תקין. לפרטים: 052-9067101";
     else if (/link expired/.test(m)) topError.textContent = "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101";
-    else if (/registration closed|unknown or closed track/.test(m)) { topError.textContent = "לא ניתן לשלוח את הטופס במועד זה. לכל שאלה נא לפנות לתלם: 052-9067101"; }   // אבטחה (2.11): השרת חוסם הרשמה סגורה
+    else if (/unknown or closed track/.test(m)) topError.textContent = "המסלול שנבחר אינו פתוח להרשמה. ניתן לבחור מסלול אחר, ולכל שאלה נא לפנות לתלם: 052-9067101";
+    else if (/registration closed/.test(m)) { topError.textContent = "לא ניתן לשלוח את הטופס במועד זה. לכל שאלה נא לפנות לתלם: 052-9067101"; }   // אבטחה (2.11): השרת חוסם הרשמה סגורה
     else if (/needs review|already registered/.test(m)) {   // נועה 10.11: גם כשכבר קיימת הרשמה פעילה – לדף התודה ("טופס ההרשמה התקבל" + "כבר קיימת הרשמה פעילה… נחזור אליכם"), לא הודעה בתוך הטופס. אבטחה (כל-21): לא מגלים פרטים
       if (had) { prevPayBox(KEPT); return; }   // מנ-878: ההזמנה הקודמת מהדפדפן הזה עוד לא שולמה
       try { sessionStorage.removeItem("reg_summary"); } catch (x) {}
