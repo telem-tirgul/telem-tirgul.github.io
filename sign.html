@@ -549,7 +549,7 @@
   <footer><span data-t="sg.foot">תלם - המרכז לשיעורי תרגול</span><br>
     <span class="contact"><span data-t="sg.foot_tel">טלפון:</span> <a href="tel:0529067101">052-9067101</a> <span data-t="sg.foot_mail">· אימייל:</span> <a href="mailto:telem.tr@gmail.com">telem.tr@gmail.com</a></span></footer>
 </div>
-<script src="texts.js?v=3"></script>
+<script src="texts.js?v=4"></script>
 <script>
 // תלם – טופס אישור תנאים וחתימה (קישור אישי מהכרטיס במערכת הניהול; קובץ 135). התנאים – אותו נוסח כמו בטופס ההרשמה (נערך ב"נוסחי טפסים" ← טופס הרשמה).
 (function(){
@@ -914,7 +914,7 @@ function fillDetails(d){
   section("הקורס", [[roField("קורס", d.course, "course"), d.track === "double" ? null : roField("מקצוע", d.subject, "subject")], [roField("מסלול", TRK[d.track] || "—", "track")]], "course");
   section("פרטי ההורה", [[edField("parent_first", "שם פרטי הורה", d.parent_first, "text", true), edField("parent_last", "שם משפחה הורה", d.parent_last)], [edField("parent_phone", "טלפון הורה", ph(d.parent_phone), "tel", true), edField("parent_email", "אימייל", d.parent_email, "email")]], "parent");
 }
-var TERMS_OK = false;
+var TERMS_OK = false, LOST = null;
 function updateSubmitAvailability(){ submitBtn.disabled = !(TERMS_OK && $("f-consent").checked && $("f-terms").checked && sigHas); }
 function fill(d){
   LINK = d;
@@ -967,6 +967,9 @@ $("payForm").addEventListener("submit", function(e){
     if (PREVIEW) { if (pdf) { const a = document.createElement("a"); a.href = pdf; a.download = "טופס-חתימה-תצוגה-מקדימה.pdf"; document.body.appendChild(a); a.click(); }
       showDone("תצוגה מקדימה – הטופס לא נשמר."); return; }
     callSupabase("submit_sign_link", { code: CODE, terms_accepted: true, values: values, signature: signature, pdf: pdf, website: $("f-website").value })
+      .catch(function(err){   // 5.27.40 (ב3): התשובה אבדה – בודקים את הקישור: נחתם → דף התודה, במקום "כבר נחתם" בתוך הטופס
+        const again = /already signed/.test(String(err && err.message || "")), done = () => { pdf = LOST; return { registered: LINK.registered }; }; if (!again) LOST = pdf;
+        return rpcRaw("sign_link_get", { p_code: CODE }).then(d => d && d.ok === false && d.reason === "signed", () => false).then(x => { if (again || x) return done(); throw err; }); })
       .then(function(rs){   // נועה 4.11: אחרי החתימה – דף התודה של אישור ההרשמה (הקישור נשלח למי שכבר שילם), בלי שום דבר על תשלום
         const mar = /^מרתון/.test(String(LINK.course || "")), nm = [values.student_first || LINK.student_first, values.student_last || LINK.student_last].filter(Boolean).join(" ");
         const trk = mar ? "" : (LINK.track === "double" ? TRK.double : String(TRK[LINK.track] || "").replace("מתמטיקה או אנגלית", LINK.subject || "מתמטיקה או אנגלית"));

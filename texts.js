@@ -7,7 +7,15 @@
 (function(){
   var SB = "https://oulivucqbpmbavbavfvy.supabase.co", KEY = "sb_publishable_M8wEF2-9fXMmX0U97nfENw_AfZw9wNz";
   var FORM = (document.documentElement.getAttribute("data-form") || location.pathname.split("/").pop().replace(/\.html?$/, "") || "index");
-  var LS = "telem_tx_" + FORM, MAP = {}, EDIT = /[?&]txedit=1(&|$)/.test(location.search);
+  var LS = "telem_tx_" + FORM, MAP = {};
+  // 5.27.40 (אבטחה, שרת ב4): מצב עריכה (טיוטת נוסחים מהכתובת, #txd) – רק בתוך מסגרת של מערכת הניהול. קישור ישיר עם ?txedit=1#txd=… = הטופס הרגיל, עם הנוסחים מהמסד.
+  // המקור של המסגרת: ancestorOrigins (כרום, ספארי); בדפדפן בלעדיו (Firefox) – הדף שפתח את המסגרת (referrer), ולא דף מ-/forms/
+  var EDIT = /[?&]txedit=1(&|$)/.test(location.search) && (function(){ try {
+    if (window.parent === window) return false;
+    var A = "https://telem-admin.pages.dev", LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), ok = function(o){ return o === A || (LOCAL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)); };   // LOCAL – בדיקות מקומיות בלבד
+    var ao = location.ancestorOrigins; if (ao) { for (var i = 0; i < ao.length; i++) if (!ok(ao[i])) return false; return ao.length > 0; }
+    var u = new URL(document.referrer); return ok(u.origin) && u.pathname.indexOf("/forms/") !== 0;
+  } catch(e) { return false; } })();
   // נועה 6.11: "הסרה מהטופס" – נוסח = HIDE → הטקסט לא מוצג (בעורך – מוצג מחוק ודהוי, כדי שאפשר יהיה להחזיר)
   var HIDE = "__hidden__";
   (function(){ try { var st = document.createElement("style"); st.textContent = EDIT

@@ -544,9 +544,9 @@
   <div id="doneBox" hidden></div>
 
   <footer><span data-t="t013">תלם - המרכז לשיעורי תרגול</span><br>
-    <span class="contact"><span data-t="t014">טלפון:</span> <a href="tel:0529067101">052-9067101</a> <span data-t="t015">· אימייל:</span> <a href="mailto:telem.tr@gmail.com">telem.tr@gmail.com</a></span></footer>
+    <span class="contact"><span data-t="t014">טלפון:</span> <a href="tel:0529067101">052-9067101</a> <span data-t="t_mail">· אימייל:</span> <a href="mailto:telem.tr@gmail.com">telem.tr@gmail.com</a></span></footer>
 </div>
-<script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="texts.js?v=4"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
 
@@ -979,10 +979,14 @@ function dm(d){ const p = String(d || "").split("-"); return p.length === 3 ? (+
 function trialTxt(t){
   const inc = ["חודש"].concat(Number(t.registration_fee) > 0 ? ["דמי הרשמה"] : [], Number(t.materials_fee) > 0 ? ["חומרי תרגול"] : []);
   const inc2 = inc.length > 1 ? inc.slice(0, -1).join(", ") + " ו" + inc[inc.length - 1] : inc[0];
-  return "(" + inc2 + ")" + (Number(t.charges_after) > 0 ? ", ולאחר מכן " + money(t.monthly) + " ב-1 בכל חודש עד " + t.last_month + " (" + t.charges_after + " חיובים)" : "") + ". ההמשך לאחר חודש הניסיון – רק בתיאום עמנו; אם לא ממשיכים, לא יבוצע חיוב נוסף.";
+  return "(" + inc2 + ")" + (Number(t.charges_after) > 0 ? ", ולאחר מכן " + money(t.monthly) + " ב-1 בכל חודש עד " + t.last_month + (Number(t.charges_after) === 1 ? " (חיוב אחד)" : " (" + t.charges_after + " חיובים)") : "") + ". ההמשך לאחר חודש הניסיון – רק בתיאום עמנו; אם לא ממשיכים, לא יבוצע חיוב נוסף.";
 }
-function recurTxt(d){ const v = { "מספר": d.monthly_count, "מתאריך": d.first_monthly_date ? ", החל מ-" + dateHe(d.first_monthly_date) : "" };   // נועה 7.11: עריך
-  return window.TX && TX.s ? TX.s("p.recur_sub", "{מספר} תשלומים חודשיים{מתאריך} ועד חודש יוני כולל", "מספר התשלומים החודשיים", PG, v) : v["מספר"] + " תשלומים חודשיים" + v["מתאריך"] + " ועד חודש יוני כולל"; }
+// 5.27.40 (ב5): החודש האחרון בפועל (לפי המועד הראשון ומספר החיובים), ו"תשלום חודשי אחד"
+function recurTxt(d){ const MON = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+  const n = Number(d.monthly_count) || 0, f = String(d.first_monthly_date || "").slice(0, 10), has = /^\d{4}-\d{2}-\d{2}$/.test(f);
+  const v = { "מספר": n, "מתאריך": has ? ", החל מ-" + dateHe(f) : "", "עד חודש": has && n ? " ועד חודש " + MON[(Number(f.slice(5, 7)) - 1 + n - 1) % 12] + " כולל" : "", "בתאריך": has ? ", ב-" + dateHe(f) : "" };
+  const fill1 = (t) => t.replace(/\{([^}]+)\}/g, (m, k) => v[k] != null ? v[k] : m), G = (k, def, lbl) => window.TX && TX.s ? TX.s(k, def, lbl, PG, v) : fill1(def);
+  return n === 1 ? G("p.recur_one", "תשלום חודשי אחד{בתאריך}", "תשלום חודשי אחד") : G("p.recur_n", "{מספר} תשלומים חודשיים{מתאריך}{עד חודש}", "מספר התשלומים החודשיים"); }
 // 5.19.58: קישור "מהיר" - רק סיכום + כפתור לתשלום (ישר ל-icredit-pay; השרת מסמן את הקישור בעצמו)
 function showQuick(d, sent){
   const box = document.createElement("div"); box.className = "quick-box"; box.id = "quickBox";
@@ -1055,6 +1059,10 @@ $("payForm").addEventListener("submit", function(e){
       showDone("תצוגה מקדימה - הטופס לא נשמר ולא עבר לתשלום."); return; }
     callSupabase("submit_pay_link", { code: CODE, values: values, terms_accepted: true, details_confirmed: true, signature: signature, pdf: pdf, website: $("f-website").value })
       .then(function(){ submittedOnce = true; goToPayment(); })
+      .catch(function(err){   // 5.27.40 (ב3): התשובה אבדה / הטופס כבר נשלח – טוענים את הקישור מחדש ומציגים את המצב האמיתי (כפתור תשלום / שולם / בוטל)
+        return rpcRaw("pay_link_public", { p_code: CODE }).catch(() => null).then(function(d){
+          if (!d || ["submitted", "paid", "cancelled", "expired"].indexOf(d.status) < 0) throw err;
+          const old = $("pIncl"); if (old) old.remove(); $("payForm").hidden = true; fill(d); window.scrollTo(0, 0); }); })
       .catch(function(err){
         const m = String(err && err.message || "");
         topError.textContent = /used link/.test(m) ? "הטופס כבר נשלח, או שהקישור בוטל. לפרטים: 052-9067101" : /missing field/.test(m) ? "חסרים פרטים בטופס." : /invalid student phone/.test(m) ? "נייד התלמיד/ה לא תקין." : /link expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : /invalid (email|phone)/.test(m) ? "האימייל או הטלפון לא תקינים." : "לא ניתן היה לשלוח את הטופס. יש לנסות שוב בעוד רגע, או להתקשר: 052-9067101";

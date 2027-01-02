@@ -706,7 +706,7 @@
     $("instBox").hidden = pm !== "installments"; if (pm === "installments" && !$("f-inst").options.length) $("f-inst").innerHTML = Array.from({ length: mx }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
     $("moNote").hidden = pm !== "monthly"; if (pm === "monthly") $("moNote").textContent = mo.last ? `החיוב הראשון היום, ואחר כך חיוב חודשי${mo.day ? " ב-" + mo.day + " בכל חודש" : ""} עד ${dm(mo.last)}.` : "";
     submitBtn.textContent = CREDIT.includes(pm) ? "שליחה ומעבר לתשלום" : "שליחת ההרשמה"; }
-  function paintAmount(){ const it = items(), sum = it.reduce((a, x) => a + x.price, 0);
+  function paintAmount(){ const own = items(), srv = payNote && payAmt && paySame(), it = srv ? [] : own, sum = srv ? payAmt : own.reduce((a, x) => a + x.price, 0);   // 5.27.40 (ב6): ההזמנה נשמרה בסכום אחר – הסכום של השרת
     $("amountDisplay").textContent = nis(sum); $("sidePrice").textContent = nis(sum);
     $("amountBreakdown").innerHTML = it.length > 1 ? it.map((x) => `<div><span>${esc(x.label)}</span><b>${nis(x.price)}</b></div>`).join("") : "";
     const p = mainProd(), subs = p && p.subjects || [];
@@ -821,7 +821,7 @@
   // 3ב/3ג: מעבר לתשלום באיקרדיט (כמו במרתון). הדפדפן שולח רק מספר הזמנה + סוד; הסכום נקבע בשרת (icredit-pay).
   // אם פתיחת עמוד התשלום נכשלה – ההרשמה כבר שמורה; לחיצה נוספת רק פותחת שוב את עמוד התשלום.
   function safePayUrl(u){ try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch (e) { return null; } }
-  let pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null;
+  let pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, payNote = "";
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
@@ -850,7 +850,7 @@
   function paySame(){ return !!pendingPay && (paySnap() === paySent); }
   var AMT = function(n){ n = Number(n); return "₪" + n.toLocaleString("he-IL", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   function payBtnTxt(){ return paySame() ? "מעבר חוזר לתשלום" : courseBtn(); }
-  ["input", "change", "focusin", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !sending) submitBtn.textContent = payBtnTxt(); }, 0); }); });
+  ["input", "change", "focusin", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !sending) { submitBtn.textContent = payBtnTxt(); if (payNote) paintAmount(); } }, 0); }); });
   // שליחה חוזרת שלא הצליחה: ההזמנה הקודמת עדיין תקפה – חוזרים אליה
   function payKeep(){ if (!pendingPay && prevPay) { pendingPay = prevPay; paySent = prevSent; payAmt = prevAmt; } prevPay = null; }
   // חזרה ("אחורה"): הדפדפן מחזיר את הדף כמו שהיה. מדף התשלום – משחררים את הכפתור; אחרי שליחה שהסתיימה – אומרים שנשלח, בלי שליחה כפולה
@@ -871,7 +871,7 @@
       .then((b) => { const u = safePayUrl(b.url); if (!u) throw new Error("bad url"); location.href = u; })
       .catch((err) => { console.error("icredit-pay failed:", err);
         if (!paySame()) { prevPayBox(payErrTxt(err && err.message)); return; }
-        topError.classList.remove("amt-note"); topError.textContent = payErrTxt(err && err.message); topError.style.display = "block";
+        topError.classList.remove("amt-note"); topError.textContent = payErrTxt(err && err.message) + payNote; topError.style.display = "block";
         topError.scrollIntoView({ behavior: "smooth", block: "center" }); subFree(); }); }
   const bad = (id, on) => { const f = $(id); if (f) f.classList.toggle("invalid", !!on); return !!on; };
   const ERR = { "no open course": "ההרשמה לקורס סגורה.", "group full": "הקבוצה שנבחרה התמלאה. נא לבחור קבוצה אחרת.", "invalid group": "נא לבחור קבוצה.", "invalid product": "נא לבחור אפשרות.",
@@ -893,13 +893,24 @@
     const p = mainProd(), pm = val("paymode"), sum = items().reduce((a, x) => a + x.price, 0);
     const summary = { kind: "course", city: C.city || "", school: v("f-school"), name: v("f-student-first") + " " + v("f-student-last"), event: C.name, track: p ? p.label : "", amount: sum };
     if (PREVIEW) { try { sessionStorage.setItem("reg_summary", JSON.stringify(summary)); } catch (er) {} location.href = tyUrl("preview=1"); return; }
-    if (pendingPay) { prevPay = pendingPay; prevSent = paySent; prevAmt = payAmt; } payAmt = null; sending = true; pendingPay = null; paySent = paySnap(); submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
+    if (pendingPay) { prevPay = pendingPay; prevSent = paySent; prevAmt = payAmt; } payAmt = null; payNote = ""; sending = true; pendingPay = null; paySent = paySnap(); submitBtn.disabled = true; submitBtn.textContent = "ההרשמה נשלחת…";
     const payload = { course_code: CODE, product_id: p ? p.id : null, subject: val("subj") || null, session_id: val("group") ? Number(val("group")) : null, level: hakOn() ? v("f-level") || null : null,
       pay_mode: pm, installments: pm === "installments" ? Number($("f-inst").value) || 1 : null, paid_before: pm === "paid_before", terms_accepted: true, details_confirmed: true, signature: sig, website: $("f-website").value, city: C.city || "",
       student: { first_name: v("f-student-first"), last_name: v("f-student-last"), phone: v("f-student-phone").replace(/\D/g, ""), school: v("f-school"), grade: v("f-grade"), math_level: hakOn() ? v("f-level") || null : null },
       parent: { first_name: v("f-parent-first"), last_name: v("f-parent-last"), phone: v("f-phone").replace(/\D/g, ""), email: v("f-email") } };
     submitPayload("course", payload).then((r) => { try { sessionStorage.setItem("reg_summary", JSON.stringify(Object.assign(summary, { amount: r && r.amount != null ? r.amount : sum }))); } catch (er) {}
       window.TELEM_GA && TELEM_GA("sign_up", { form: "course" });
+      // 5.27.40 (ב6): הסכום שהשרת קבע (מחיר למשתתפים חוזרים) שונה מהמוצג – אומרים לפני המעבר לתשלום, כמו במרתון
+      const srvAmt = r && r.amount != null ? Number(r.amount) : sum, note = Math.abs(srvAmt - sum) > 0.004 ? (srvAmt < sum && (!r.items || r.items.some((x) => x.price_kind === "repeat"))
+        ? "בהתאם לרישומים במערכת, התלמיד/ה זכאי/ת למחיר המוזל למשתתפים חוזרים, ולכן הסכום לתשלום הוא " + AMT(srvAmt) + " (ולא " + AMT(sum) + " כפי שצוין בטופס)."
+        : "בהתאם לרישומים במערכת, הסכום לתשלום הוא " + AMT(srvAmt) + " (ולא " + AMT(sum) + " כפי שצוין בטופס). לבירורים: 052-9067101.") : "";
+      if (note) try { sessionStorage.setItem("reg_summary", JSON.stringify(Object.assign(summary, { amount_note: note }))); } catch (er) {}
+      if (note && CREDIT.includes(pm) && r && r.order_id && r.pay_secret) {
+        pendingPay = { kind: "course", id: String(r.order_id), secret: r.pay_secret }; prevPay = null; payAmt = srvAmt; payNote = " הסכום לתשלום: " + AMT(srvAmt) + "."; paintAmount(); subFree();
+        topError.style.display = "block"; topError.classList.add("amt-note"); topError.textContent = "";
+        const t = document.createElement("div"), b = document.createElement("button"); t.textContent = "ההרשמה נקלטה בהצלחה. " + note; b.type = "button"; b.textContent = "המשך לתשלום";
+        b.style.cssText = "display:block;width:100%;min-height:46px;margin-top:12px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; b.onclick = () => submitBtn.click();
+        topError.appendChild(t); topError.appendChild(b); topError.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       if (CREDIT.includes(pm) && r && r.order_id && r.pay_secret) { payAmt = Number(r.amount != null ? r.amount : sum) || null; sending = false; goToPayment(r.order_id, r.pay_secret); return; }
       sentOk = true; location.href = tyUrl(pm === "free" ? "signed=1" : "pending=1&phone=1" + (pm === "paid_before" ? "&paid=1" : "")); })
     .catch((err) => { const m = String(err && err.message || ""); payKeep();

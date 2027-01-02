@@ -837,7 +837,7 @@
 
 </div>
 
-<script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="texts.js?v=4"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
 
@@ -1624,7 +1624,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // אם פתיחת עמוד התשלום נכשלה - ההרשמה כבר שמורה, ו"לנסות שוב" רק
   // פותח שוב את עמוד התשלום (לא שולח את הטופס פעם נוספת).
   // ----------------------------------------------------------------
-  var pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, payNote = "", ONE_SEND = !!MREG;
+  var signLost = null, pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, payNote = "", ONE_SEND = !!MREG;
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
@@ -1968,12 +1968,16 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     makeSignedPdf("טופס הרשמה למרתון", (parentFirst + " " + parentLast).trim()).then(function(signedPdf){
     if (MSIGN && MSIGN !== "sample") {   /* נועה 5.11: מהכרטיס – הקורס הקיים מסומן "טופס חתום" (בלי הרשמה חדשה), כמו בטופס ההרשמה */
       var vals = { student_first: studentFirst, student_last: studentLast, student_phone: studentPhone, grade: grade, parent_first: parentFirst, parent_last: parentLast, parent_phone: phone, parent_email: email };
-      callSupabase("submit_sign_link", { code: MSIGN, terms_accepted: true, values: vals, signature: signature, pdf: signedPdf, website: document.getElementById("f-website").value }).then(function(rs){
-        saveRegPdf(signedPdf, false);
-        try { sessionStorage.setItem("reg_summary", JSON.stringify(regSummary(null))); } catch (err) {}
-        sentOk = true; goTop(tyUrl("signed=1" + (rs && rs.registered === false ? "&unpaid=1" : "")));
-      }).catch(function(err){ var m = String(err && err.message || ""); topError.textContent = /already signed/.test(m) ? "הטופס כבר נחתם." : /expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "לא ניתן היה לשמור את הטופס. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101."; topError.style.display = "block"; subFree(); });
+      callSupabase("submit_sign_link", { code: MSIGN, terms_accepted: true, values: vals, signature: signature, pdf: signedPdf, website: document.getElementById("f-website").value }).then(function(rs){ signOk(rs, signedPdf); }, function(err){
+        var again = /already signed/.test(String(err && err.message || "")); if (!again) signLost = signedPdf;
+        return fetch(CONFIG.supabase.url + "/rest/v1/rpc/sign_link_get", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: MSIGN }) }).then(function(r){ return r.json(); })
+          .then(function(d){ if (again || (d && d.ok === false && d.reason === "signed")) signOk({ registered: window.__SG_REG }, signLost); else signFail(err); }, function(){ if (again) signOk({ registered: window.__SG_REG }, signLost); else signFail(err); }); });
       return;
+      // 5.27.40 (ב3): התשובה אבדה – בודקים את הקישור: נחתם → דף התודה, במקום "כבר נחתם" בתוך הטופס
+      function signOk(rs, pdf){ saveRegPdf(pdf, false);
+        try { sessionStorage.setItem("reg_summary", JSON.stringify(regSummary(null))); } catch (err) {}
+        sentOk = true; goTop(tyUrl("signed=1" + (rs && rs.registered === false ? "&unpaid=1" : ""))); }
+      function signFail(err){ var m = String(err && err.message || ""); topError.textContent = /already signed/.test(m) ? "הטופס כבר נחתם." : /expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "לא ניתן היה לשמור את הטופס. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101."; topError.style.display = "block"; subFree(); }
     }
     if (isPreviewNow()) {
       saveRegPdf(signedPdf, true);   // תלם 5.19.40: לא מורידים אוטומטית - כפתור הורדה בדף התודה

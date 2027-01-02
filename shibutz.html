@@ -566,7 +566,7 @@
   <footer data-t="t059">תלם - המרכז לשיעורי תרגול</footer>
 </div>
 
-<script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="texts.js?v=4"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
 <script src="slots-grid.js?v=5"></script>
 <script>
 (function(){
@@ -1007,8 +1007,8 @@
     });
 
     var phoneVal = phoneEl.value;
-    if (phoneVal && !/^\d{10}$/.test(phoneVal)){
-      setError('f-phone', 'יש להזין 10 ספרות');
+    if (phoneVal && !/^0\d{8,9}$/.test(phoneVal)){   // 5.27.40 (ב7): כמו בשרת
+      setError('f-phone', 'יש להזין מספר טלפון תקין, המתחיל בספרה 0');
       ok = false;
     }
 
@@ -1024,6 +1024,9 @@
       if (!freeTextAllDaysFilled()){
         setError('slots-freetext', 'יש למלא שעת סיום יום לימודים לכל חמשת הימים (חוגים אינם חובה)');
         ok = false;
+      } else {   // 5.27.40 (ב7): שעה שאינה אפשרית ("25:70") – השרת דוחה את כל הבקשה
+        var ends = getFreeTextByDay(), badDays = DAYS.filter(function(d){ var m = /^(\d{1,2})[:.](\d{1,2})$/.exec(((ends[d] || {}).end || '').replace(/\s/g, '')); return m && (Number(m[1]) > 23 || Number(m[2]) > 59); });
+        if (badDays.length){ setError('slots-freetext', 'שעת הסיום שהוזנה אינה תקינה (' + badDays.map(function(d){ return dayNamesFull[d]; }).join(', ') + '). יש להזין שעה בין 00:00 ל-23:59, למשל 13:30'); ok = false; }
       }
     } else if (selectedOrder.length < getMinSlots()){
       setError('slots', 'יש לבחור לפחות ' + getMinSlots() + ' מועדים');
@@ -1146,13 +1149,16 @@
     }
     return p;
   }
-  // שמירה במערכת - לא עוצרת את הוואטסאפ גם אם נכשלה (keepalive: נשלחת גם אם הדף עובר לוואטסאפ)
+  // שמירה במערכת (keepalive: נשלחת גם אם הדף עובר לוואטסאפ). 5.27.40 (ב7): מחכים לתשובה – כישלון מוצג להורה
   function sendToDb(payload){
     try {
       var h = { "Content-Type": "application/json", "apikey": SUPABASE.key };
       if (SUPABASE.key.indexOf("eyJ") === 0) h["Authorization"] = "Bearer " + SUPABASE.key;
-      fetch(SUPABASE.url + "/rest/v1/rpc/submit_scheduling_v2", { method: "POST", keepalive: true, headers: h, body: JSON.stringify({ payload: payload }) }).catch(function(){});
-    } catch (err) {}
+      return Promise.race([
+        fetch(SUPABASE.url + "/rest/v1/rpc/submit_scheduling_v2", { method: "POST", keepalive: true, headers: h, body: JSON.stringify({ payload: payload }) })
+          .then(function(r){ return r.ok ? null : r.json().catch(function(){ return null; }).then(function(b){ throw new Error((b && b.message) || "HTTP " + r.status); }); }),
+        new Promise(function(res, rej){ setTimeout(function(){ rej(new Error("timeout")); }, 15000); })]);
+    } catch (err) { return Promise.reject(err); }
   }
 
   var form = document.getElementById('regForm');
@@ -1174,9 +1180,21 @@
     } catch (err) {}
   })();
 
+  // 5.27.40 (ב7): שליחה אחת – הכפתור נעול עד התשובה, ואחרי שמירה עד שהפרטים משתנים
+  var submitBtn = document.getElementById('submitBtn'), btnHtml = '', sendingNow = false, savedSnap = '';
+  function snap(){ return JSON.stringify(buildDbPayload()); }
+  function btnSet(txt){ if (!btnHtml) btnHtml = submitBtn.innerHTML; submitBtn.disabled = !!txt; if (txt) submitBtn.textContent = txt; else { submitBtn.innerHTML = btnHtml; btnHtml = ''; } }
+  function unlockIfChanged(){ setTimeout(function(){ if (savedSnap && !sendingNow && snap() !== savedSnap){ savedSnap = ''; btnSet(''); formError.textContent = ''; } }, 0); }
+  ['input', 'change', 'click'].forEach(function(ev){ form.addEventListener(ev, unlockIfChanged); });
+  function saveErr(m){
+    return /scheduling closed/.test(m) ? 'השיבוצים לשנה זו הסתיימו, ולכן הבקשה לא נשמרה. לפרטים: 052-9067101'
+      : /too many attempts/.test(m) ? 'נרשמו ניסיונות שליחה רבים מדי, והבקשה לא נשמרה. נא לנסות שוב בעוד מספר דקות.'
+      : /invalid phone/.test(m) ? 'מספר הטלפון לא תקין, והבקשה לא נשמרה. נא לבדוק ולשלוח שוב.'
+      : 'לא ניתן היה לשמור את הבקשה. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101.'; }
   form.addEventListener('submit', function(e){
     e.preventDefault();
-    formError.textContent = '';
+    if (sendingNow || (savedSnap && snap() === savedSnap)) return;
+    formError.textContent = ''; formError.style.color = '';
     if (!validate()){
       formError.textContent = 'נא להשלים את כל שדות החובה המסומנים למעלה';
       var firstError = form.querySelector('.error-msg:not(:empty)');
@@ -1184,8 +1202,6 @@
       return;
     }
     if (PREVIEW){ formError.style.color = '#3F7D4F'; formError.textContent = 'תצוגה מקדימה: הטופס תקין. בקישור האמיתי הבקשה נשמרת במערכת ונפתח וואטסאפ.'; return; }
-    sendToDb(buildDbPayload());
-
     var msg = buildMessage();
     var url = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(msg);
 
@@ -1201,13 +1217,16 @@
       document.body.removeChild(a);
     }
 
-    // Give the save request a brief head start
-    // before leaving for WhatsApp. On phones especially, opening wa.me can hand
-    // off to the WhatsApp app and unload/replace the page — if that happens
-    // before the iframe's request actually left the browser, it gets silently
-    // cancelled and the Sheet row never gets written. A short delay here fixes
-    // that race without noticeably slowing the WhatsApp handoff down.
-    setTimeout(openWhatsApp, 400);
+    // קודם נשמר במערכת, ורק אז נפתח וואטסאפ. אם הדפדפן חסם את הפתיחה האוטומטית – הקישור מוצג מתחת לכפתור
+    var sentSnap = snap(); sendingNow = true; btnSet('הבקשה נשלחת…');
+    sendToDb(buildDbPayload()).then(function(){
+      sendingNow = false; savedSnap = sentSnap; submitBtn.textContent = 'הבקשה נשמרה';
+      formError.style.color = '#2F6B3D'; formError.textContent = 'הבקשה נשמרה במערכת. ';
+      var a = document.createElement('a'); a.id = 'waLink'; a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'אם וואטסאפ לא נפתח – לחיצה כאן'; a.style.cssText = 'color:inherit;font-weight:700;text-decoration:underline;'; formError.appendChild(a);
+      openWhatsApp(); unlockIfChanged();
+    }, function(err){
+      sendingNow = false; btnSet(''); formError.textContent = saveErr(String(err && err.message || '')); formError.scrollIntoView({ behavior:'smooth', block:'center' });
+    });
   });
   // עיר נעולה לפי הקישור
   if (LOCKED_CITY){

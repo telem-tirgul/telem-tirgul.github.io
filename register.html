@@ -251,6 +251,10 @@
   .bd-row .bd-jn{ display:block; font-size:12px; color:var(--ink-soft); font-weight:400; margin-top:1px; }   /* נועה 17.11: הקיזוז מיוני – בקטן מתחת לשורה של הפריט */
   .amount-row-recur{ margin-bottom:20px; }
   .amount-row-recur strong{ font-size:18px; }
+  html.sg-noprice .pay-grp-h, html.sg-noprice .pay-once, html.sg-noprice .amount-row, html.sg-noprice #trackPick .tk-price, html.sg-noprice #trackPick .tp-stars{ display:none !important; }   /* 5.27.40 (ב4) */
+  .pers-q{ margin:10px 0 12px; padding:12px 14px; border:1px solid #E0B84F; border-radius:12px; background:#FFF7E0; color:#5A4300; font-size:14.5px; line-height:1.5; } .pers-q.bad{ border-color:#C0392B; background:#FDECEA; color:#7A1C12; }
+  .pers-q button{ display:block; width:100%; min-height:44px; margin-top:10px; background:#5A1216; color:#fff; border:0; border-radius:12px; font:inherit; font-weight:700; cursor:pointer; }
+  .amount-row.px-extra{ margin-top:-8px; } .amount-row.px-extra > span{ font-size:14.5px !important; } .amount-row.px-extra > strong{ font-size:17px !important; }
   .recur-sub{ display:block; font-size:12.5px; color:var(--ink-soft); font-weight:400; margin-top:3px; line-height:1.45; }
   .amount-row-recur{ align-items:flex-start; gap:12px; } .amount-row-recur strong{ white-space:nowrap; }
 
@@ -831,7 +835,7 @@
 
 </div>
 
-<script src="texts.js?v=3"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
+<script src="texts.js?v=4"></script><!-- תלם 5.19.100: נוסחי הטפסים מהמערכת -->
 <script src="slots-grid.js?v=5"></script>
 <script>
 function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch(e) { return null; } }   // אבטחה 5.19.52: מעבר לתשלום רק לכתובת https
@@ -982,7 +986,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   function updateSubmitAvailability(){
     if (sending || sentOk) { submitBtn.disabled = true; if (typeof subShield === "function") subShield(false); return; }
     if (pendingPay && paySame()) { submitBtn.disabled = false; submitBtn.textContent = payBtnTxt(); if (typeof subShield === "function") subShield(false); return; }   // ההזמנה שמורה – לתשלום לא צריך לחתום שוב
-    submitBtn.disabled = !(termsConsentEl.checked && paymentConsentEl.checked && (typeof sigHas === "undefined" || sigHas || (typeof persNoTerms === "function" && persNoTerms())));
+    submitBtn.disabled = (typeof persWait === "function" && persWait()) || !(termsConsentEl.checked && paymentConsentEl.checked && (typeof sigHas === "undefined" || sigHas || (typeof persNoTerms === "function" && persNoTerms())));
     if (typeof subShield === "function") subShield(submitBtn.disabled);
     if (pendingPay) submitBtn.textContent = payBtnTxt();
   }
@@ -994,6 +998,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     par.appendChild(sh);
     sh.addEventListener("click", function(){
       var first = null, mark = function(id, txt, el){ document.getElementById(id).textContent = txt; if (!first) first = el; };
+      if (persWait()) { document.getElementById("persQ").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       if (!termsConsentEl.checked) mark("termsConsentError", "יש לאשר את תנאי ההתקשרות כדי להמשיך.", termsConsentEl);
       if (!paymentConsentEl.checked) mark("consentError", "יש לאשר את התיבה כדי להמשיך.", paymentConsentEl);
       if (typeof sigHas !== "undefined" && sigHas !== true && !persNoTerms()) mark("sigError", "יש לחתום כדי להמשיך.", document.getElementById("sigCanvas"));
@@ -1029,8 +1034,11 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   var RS = function(k, def, lbl, vals){ if (window.TX && TX.s) return TX.s(k, def, lbl, "טופס ההרשמה – טקסטים שנבנים בטופס", vals); var d = document.createElement("div"); d.innerHTML = RH(k, def, lbl, vals); return (d.textContent || "").trim(); };
   const SUBMIT_TXT = () => PHONE_REG_ ? RS("r.btn_paid", "אישור ושליחה", "כפתור השליחה – שילמו בטלפון / מהכרטיס") : isPhonePay() ? RS("r.btn_phone", "שליחת ההרשמה", "כפתור השליחה – תשלום טלפוני") : RS("r.btn_card", "שליחה ומעבר לתשלום מאובטח ←", "כפתור השליחה – אשראי");   // נועה 4.11: הכפתורים בדיוק כמו בטופס המרתון
   document.addEventListener("telem-texts", function(){ try { paintPayPhone(); } catch(e) {} });   // 5.19.100: נוסח האישור מהמערכת
+  var ONLY_ONCE;   // אין תשלום חודשי (הרשמה ביוני) – גם האישור בלי הוראת קבע
+  function onlyOnce(on){ if (!!ONLY_ONCE === on) return; ONLY_ONCE = on; try { paintPayPhone(); } catch(e) {} }
   function paintPayPhone(){
-    const c = document.getElementById("consentText"); if (PHONE_REG_) c.innerHTML = RH("r.consent_paid", "אני מאשר/ת שהפרטים נכונים.", "האישור השני – שילמו בטלפון / מהכרטיס"); else c.textContent = isPhonePay() ? c.dataset.phone : c.dataset.card;
+    const c = document.getElementById("consentText"); if (PHONE_REG_) c.innerHTML = RH("r.consent_paid", "אני מאשר/ת שהפרטים נכונים.", "האישור השני – שילמו בטלפון / מהכרטיס"); else if (ONLY_ONCE) c.innerHTML = isPhonePay() ? RH("r.consent_once_phone", "אני מאשר/ת שהפרטים נכונים, ושתלם תיצור איתי קשר בטלפון לתשלום בכרטיס אשראי של הסכום החד-פעמי.", "האישור השני – בלי תשלום חודשי (הרשמה ביוני), תשלום טלפוני") : RH("r.consent_once", "אני מאשר/ת שהפרטים נכונים, מסכים/ה להמשך לעמוד התשלום המאובטח, ומאשר/ת בזאת חיוב מיידי של הסכום החד-פעמי בכרטיס האשראי.", "האישור השני – בלי תשלום חודשי (הרשמה ביוני)");   // 5.27.40 (ב1)
+    else c.textContent = isPhonePay() ? c.dataset.phone : c.dataset.card;
     if (typeof TRIAL !== "undefined" && TRIAL && !PHONE_REG_) c.textContent = c.textContent.replace("בסכום ובמועדים", "בסכומים ובמועדים");   // נועה 10.11: חודש ניסיון   // נועה 3.11: חתימה על התנאים – בלי תשלום
     if (!sending && !sentOk) submitBtn.textContent = payBtnTxt();
   }
@@ -1292,7 +1300,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     var sub = [cityEl.value, getSchoolValue && getSchoolValue()].filter(Boolean).join(" · ");
     var pc = document.getElementById("f-paycard"), pp = document.getElementById("f-payphone");
     return { head: t ? t.textContent.trim() : "פרטי המסלול", sub: sub, name: sub, desc: d ? (d.innerText || d.textContent || "").replace(/\s*\n\s*/g, " ").trim() : "", meetings: [],
-      payMethod: isPaidBefore() || (PHONE_REG && window.__SG_REG !== false) ? "שולם טלפונית" : pp && pp.checked ? "תשלום טלפוני - ניצור קשר לתשלום" : "כרטיס אשראי (עמוד תשלום מאובטח) + הוראת קבע חודשית" };
+      payMethod: isPaidBefore() || (PHONE_REG && window.__SG_REG !== false) ? "שולם טלפונית" : pp && pp.checked ? "תשלום טלפוני - ניצור קשר לתשלום" : "כרטיס אשראי (עמוד תשלום מאובטח)" + (recurLabel.closest(".amount-row").style.display === "none" ? "" : " + הוראת קבע חודשית") };
   }
   function pdfSplit(data){
     var out = [], reg = [];
@@ -1483,7 +1491,11 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   function trDMY(iso){ return iso ? String(iso).slice(8, 10) + "." + String(iso).slice(5, 7) + "." + String(iso).slice(0, 4) : ""; }
   function trAdd(iso, days, months){ var d = new Date(String(iso).slice(0, 10) + "T12:00:00Z"); if (months) d.setUTCMonth(d.getUTCMonth() + months); if (days) d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
   // נועה 9.11: אותו מבנה ואותם מינוחים כמו בטופס הרגיל – "סכום לתשלום מיידי", "בנוסף, סכום לתשלום חודש שני", "בנוסף, תשלום חודשי"
+  // 5.27.40 (ב1, ב5): מספר התשלומים החודשיים בלשון נכונה – אפס (הרשמה ביוני): השורה מוסתרת; אחד: "תשלום חודשי אחד"
+  function recurN(n, from, last){ return n === 1 ? "תשלום חודשי אחד, ב-" + from : (n ? n + " " : "") + "תשלומים חודשיים, החל מ-" + from + " ועד חודש " + last + " כולל"; }
+  function recurRow(on){ var r = recurLabel.closest(".amount-row"); if (r) r.style.display = on ? "" : "none"; if (!on) { recurAmountDisplay.textContent = ""; recurLabel.innerHTML = ""; recurLabel.removeAttribute("data-pdf"); } }
   function trialPaint(){
+    recurRow(true);
     var tr = trialTrack(); amountBreakdown.textContent = "";
     var row2 = document.getElementById("trial2Row");
     // נועה 10.11: התשלום השני – אותו מבנה כמו התשלום המיידי (פירוט בשורות + שורת הסכום)
@@ -1502,8 +1514,10 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       parts2.forEach(function(p, i){ var d = document.createElement("div"); d.className = "bd-row"; var a = document.createElement("span"); a.innerHTML = p[0]; var b = document.createElement("b"); b.textContent = "₪" + Number(p[1]).toFixed(2); d.appendChild(a); d.appendChild(b); bd2.appendChild(d); if (i === 1) juneMark(d, "reg"); else if (i === 2) juneMark(d, "mat"); }); }
     document.getElementById("trial2Amount").textContent = "₪" + Number(tr.second_amount).toFixed(2);
     var from = trAdd(tr.second_date, 0, 1), n = Number(tr.charges_after) || 0;
-    recurAmountDisplay.textContent = "₪" + Number(tr.monthly).toFixed(2);
-    recurLabel.innerHTML = "בנוסף, תשלום חודשי<small class=\"recur-sub\">" + (n ? n + " " : "") + "תשלומים חודשיים, החל מ-" + trDMY(from) + " ועד חודש " + (tr.last_month ? trMonth(tr.last_month) : "יוני") + " כולל</small>";
+    onlyOnce(false);
+    if (tr.charges_after != null && !n) recurRow(false);
+    else { recurAmountDisplay.textContent = "₪" + Number(tr.monthly).toFixed(2);
+      recurLabel.innerHTML = "בנוסף, תשלום חודשי<small class=\"recur-sub\">" + recurN(n, trDMY(from), tr.last_month ? trMonth(tr.last_month) : "יוני") + "</small>"; }
     var until = trAdd(start, 21);
     // נועה 10.11: בצ'קבוקס התנאים – "במידה ולא נרצה להמשיך…" עד שלושה שבועות מהיום, באותו גודל כמו השאר
     var tq = document.getElementById("trialQuit"), tc = document.querySelector("#field-terms-consent span");
@@ -1517,7 +1531,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   var PERS = null;
   function persNoTerms(){ return !!(PERS && PERS.settings && PERS.settings.terms === false); }
   function persSetup(d){
-    PERS = { settings: d.settings || {}, quote: d.quote || null }; document.body.classList.add("is-pers");
+    PERS = { settings: d.settings || {}, quote: d.quote || null, q0: d.quote || null, req: 0, st: "", why: "" }; document.body.classList.add("is-pers");
     var st = PERS.settings, put = function(id, v){ var el = document.getElementById(id); if (!el || !v) return; el.value = v; el.dispatchEvent(new Event("change", { bubbles: true })); };
     var lk = st.lock === false ? { track: false, subject: false } : (st.lock && typeof st.lock === "object") ? st.lock : { track: true, subject: true };   // icredit-88: lock – true / false (מסלול ומקצוע יחד)   // נועה 17.11: מה נעול להורה – לפי החלון (בדיפולט המסלול נעול)
     if (st.track) { put("f-subject", st.track); if (lk.track !== false) { subjectEl.disabled = true; document.body.classList.add("pers-lock"); } }
@@ -1535,25 +1549,71 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       if (!pn && fc && fc.parentNode) { pn = document.createElement("p"); pn.id = "persNotice"; pn.className = "pers-notice"; fc.parentNode.insertBefore(pn, fc.nextSibling); }
       if (pn) pn.textContent = ntx; }
     if (st.terms === false) { document.body.classList.add("pers-noterms"); termsConsentEl.checked = true; try { updateSubmitAvailability(); } catch(x) {} }
-    try { updateAmountDisplay(); updateRecurDisplay(); } catch(x) {}
+    PERS.ready = true;
+    try { persPick(); updateAmountDisplay(); updateRecurDisplay(); } catch(x) {}
+  }
+  // 5.27.40 (ח1): מסלול / מקצוע לא נעולים – הסכום לפי הבחירה מהשרת (reg_link_quote). עד שהתשובה מגיעה, ובכישלון – לא מוצג סכום ישן, והשליחה נעולה
+  function persPick(){
+    if (!PERS || !PERS.ready || PERS.settings.payment === false || (subjectEl.disabled && subjectChoiceEl.disabled)) return;
+    if (pendingPay && ONE_SEND) return;   // ההרשמה נשמרה – הסכום נקבע
+    var st = PERS.settings, q0 = PERS.q0, tr = subjectEl.value, su = tr === "double" ? "" : subjectChoiceEl.value;
+    if (tr && tr !== "double" && !su && subjectChoiceEl.disabled && st.subject) su = subjectChoiceEl.value = st.subject;
+    var t0 = q0 && (q0.track || st.track) || "", s0 = t0 === "double" ? "" : (q0 && q0.subject) || st.subject || "";
+    var id = ++PERS.req; PERS.quote = null; PERS.why = "";   // תשובה לבחירה קודמת, גם אם היא איטית – לא נכנסת
+    if (!tr) { PERS.st = "track"; persDone(); return; }
+    if (q0 && q0.now && tr === t0 && (su === s0 || !su)) { PERS.quote = q0; PERS.st = ""; persDone(); return; }
+    if (tr !== "double" && !su) { PERS.st = "subject"; persDone(); return; }
+    PERS.st = "load"; persDone();
+    var end = function(q, why){ if (id !== PERS.req) return; clearTimeout(to); PERS.req++; if (q) { PERS.quote = q; PERS.st = ""; } else { PERS.st = "err"; PERS.why = why || ""; } persDone(); };
+    var to = setTimeout(function(){ end(null); }, 15000);
+    fetch(CONFIG.supabase.url + "/rest/v1/rpc/reg_link_quote", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: REG_CODE, p_track: tr, p_subject: su || null }) })
+      .then(function(r){ return r.json().then(function(d){ return r.ok ? d : null; }); })
+      .then(function(d){ var q = d && d.ok && d.quote; end(q && q.now && isFinite(Number(q.now.total)) ? q : null, d && d.reason); }, function(){ end(null); });
+  }
+  function persWait(){ return !!(PERS && (PERS.st === "load" || PERS.st === "err")); }
+  function persDone(){ persPaint(); try { updateSubmitAvailability(); } catch(x) {} }
+  function persNote(){
+    var b = document.getElementById("persQ"); if (!persWait()) { if (b) b.hidden = true; return; }
+    if (!b) { var po = document.querySelector(".pay-once"); b = document.createElement("div"); b.id = "persQ"; b.className = "pers-q"; b.setAttribute("role", "status"); po.parentNode.insertBefore(b, po.nextSibling); }
+    b.hidden = false; b.classList.toggle("bad", PERS.st === "err"); b.textContent = "";
+    if (PERS.st === "load") { b.textContent = "הסכום מתעדכן בהתאם לבחירתכם. נא להמתין."; return; }
+    var t = document.createElement("div"), gone = /^(used|expired|cancelled|invalid)$/.test(PERS.why); b.appendChild(t);
+    t.textContent = PERS.why === "expired" ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : PERS.why === "used" ? "ההרשמה בקישור הזה כבר התקבלה. לפרטים: 052-9067101" : gone ? "הקישור לא תקין או שכבר אינו בתוקף. לפרטים: 052-9067101"
+      : "לא ניתן היה לעדכן את הסכום בהתאם לבחירתכם, ולכן לא ניתן לשלוח את הטופס כעת. נא לנסות שוב; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101.";
+    if (gone) return;
+    var x = document.createElement("button"); x.type = "button"; x.id = "persRetry"; x.textContent = "ניסיון חוזר"; x.onclick = persPick; b.appendChild(x);
+  }
+  // 5.27.40 (ח2): פריט שנגבה בחודש מסוים (דמי שיבוץ / חומרי תרגול) – שורה לכל פריט, גם ב-PDF (נאסף משם כמו כל .amount-row)
+  function persExtras(q){
+    var box = document.getElementById("persExtras"), sc = (q && q.schedule) || [], ex = q && Array.isArray(q.month_extras) ? q.month_extras.slice() : null;
+    if (!ex) { ex = []; sc.slice(1).forEach(function(c){ (c.items || []).slice(1).forEach(function(i){ ex.push({ month: String(c.date).slice(0, 7), key: i.key, description: i.description, amount: i.amount }); }); }); }
+    ex = ex.filter(function(x){ return x && x.month && Number(x.amount) > 0; });
+    if (!ex.length) { if (box) box.textContent = ""; return; }
+    if (!box) { box = document.createElement("div"); box.id = "persExtras"; var rr = recurLabel.closest(".amount-row"); rr.parentNode.insertBefore(box, rr.nextSibling); }
+    box.textContent = "";
+    ex.forEach(function(x){ var d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("strong"), t = "בחיוב של " + trMonth(x.month) + ": בנוסף " + (x.description || "");
+      d.className = "amount-row amount-row-recur px-extra"; a.textContent = t; a.setAttribute("data-pdf", t); b.textContent = "₪" + Number(x.amount).toFixed(2); d.appendChild(a); d.appendChild(b); box.appendChild(d);
+      if (x.key === "reg_fee") juneMark(d, "reg"); else if (x.key === "materials") juneMark(d, "mat"); });
   }
   function persPaint(){
+    persNote(); persExtras(PERS.quote); recurRow(true);
     var q = PERS.quote, nis = function(x){ return "₪" + Number(x || 0).toFixed(2); };
     var row2 = document.getElementById("trial2Row");
     if (!row2) { var po = document.querySelector(".pay-once"); row2 = document.createElement("div"); row2.className = "pay-once"; row2.id = "trial2Row"; row2.style.marginTop = "10px";
       row2.innerHTML = '<div class="amount-breakdown" id="trial2Bd"></div><div class="amount-row"><span id="trial2Label"></span><strong id="trial2Amount"></strong></div>'; if (po) po.parentNode.insertBefore(row2, po.nextSibling); }
     row2.style.display = "none"; amountBreakdown.textContent = "";
-    if (!q || !q.now) { amountDisplay.innerHTML = "יש לבחור מסלול"; amountDisplay.classList.add("ph"); return; }
+    if (!q || !q.now) { amountDisplay.textContent = PERS.st === "load" ? "הסכום מתעדכן…" : PERS.st === "err" ? "הסכום לא נטען" : PERS.st === "subject" ? "יש לבחור מקצוע" : "יש לבחור מסלול"; amountDisplay.classList.add("ph"); recurRow(false); return; }
     var rows = function(box, items){ (items || []).forEach(function(it){ var d = document.createElement("div"); d.className = "bd-row"; var a = document.createElement("span"); a.textContent = it.description || ""; var b = document.createElement("b"); b.textContent = nis(it.amount); d.appendChild(a); d.appendChild(b); box.appendChild(d); if (it.key === "reg_fee") juneMark(d, "reg"); else if (it.key === "materials") juneMark(d, "mat"); }); };
     amountDisplay.textContent = nis(q.now.total); amountDisplay.classList.remove("ph"); rows(amountBreakdown, q.now.items);
     var sc = q.schedule || [], mo = q.monthly || {}, first = sc[0], firstX = first && ((first.items || []).length > 1 || Number(first.amount) !== Number(mo.amount));
     if (firstX) { row2.style.display = ""; var bd2 = document.getElementById("trial2Bd"); bd2.textContent = ""; rows(bd2, (first.items || []).map(function(x){ return typeof x === "string" ? { description: x } : x; }).filter(function(x){ return x.amount != null; }));
       document.getElementById("trial2Label").innerHTML = "בנוסף, סכום לתשלום בחיוב הראשון<small class=\"recur-sub\">ב-" + trDMY(first.date) + "</small>"; document.getElementById("trial2Amount").textContent = nis(first.amount); }
     var rest = firstX ? sc.slice(1) : sc;
-    if (!rest.length || !Number(mo.amount)) { recurAmountDisplay.textContent = ""; recurLabel.innerHTML = ""; var rr = recurLabel.closest(".amount-row, .pay-recur"); if (rr) rr.style.display = "none"; return; }
+    srvAmtPaint(); onlyOnce(!sc.length);
+    if (!rest.length || !Number(mo.amount)) { recurRow(false); return; }
     recurAmountDisplay.textContent = nis(mo.amount);
     var last = rest[rest.length - 1].date;
-    recurLabel.innerHTML = "בנוסף, תשלום חודשי<small class=\"recur-sub\">" + rest.length + " תשלומים חודשיים, החל מ-" + trDMY(rest[0].date) + " ועד חודש " + trMonth(last) + " כולל</small>";
+    recurLabel.innerHTML = "בנוסף, תשלום חודשי<small class=\"recur-sub\">" + recurN(rest.length, trDMY(rest[0].date), trMonth(last)) + "</small>";
     recurLabel.setAttribute("data-pdf", "תשלום חודשי (" + recurLabel.textContent.replace("בנוסף, תשלום חודשי", "").trim() + ")");
   }
   function getAmount(){
@@ -1581,7 +1641,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
 
   function updateAmountDisplay(){
     if (PERS) { persPaint(); return; }
-    if (TRIAL) { trialPaint(); return; }
+    if (TRIAL) { trialPaint(); srvAmtPaint(); return; }
     var amount = getAmount();
     if (amount != null) amountDisplay.textContent = "₪" + amount.toFixed(2); else amountDisplay.innerHTML = cityEl.value ? RH("r.amount_none_track", "יש לבחור מסלול", "במקום הסכום – כשהעיר כבר נבחרה (או נקבעה בקישור) ועוד לא נבחר מסלול") : RH("r.amount_none", "יש לבחור עיר ומסלול", "במקום הסכום – כשעוד לא נבחר מסלול");   // נועה 18.12: כשהעיר כבר ידועה – לא מבקשים לבחור עיר
     amountDisplay.classList.toggle("ph", amount == null);   // 5.19.84: כמו במרתון – הודעה במקום סכום בכתב קטן
@@ -1611,6 +1671,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     } else {
       amountBreakdown.textContent = "";
     }
+    srvAmtPaint();
   }
 
   // האם היום (רגע מילוי הטופס) הוא בטווח "הרשמה מוקדמת" - קובע איזה
@@ -1754,7 +1815,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     // הוראת הקבע עצמה רצה על החודשים המלאים הנותרים, מה-1 לחודש
     // שאחרי החודש הראשון (שכבר נגבה מיידית) ועד יוני (כולל).
     var recurStartDate = firstOfNextMonth(effectiveStartDate);
-    var payments = countMonthlyPayments(recurStartDate);
+    var payments = new Date(effectiveStartDate + "T00:00:00").getMonth() === 5 ? 0 : countMonthlyPayments(recurStartDate);   // 5.27.40 (ב1): הרשמה ביוני – החודש האחרון, אין תשלומים נוספים (כמו בשרת)
     // קיזוז ≥ התשלום החודשי - אין חיוב ביוני (חיוב אחד פחות), כמו בשרת
     var jo = juneOffset(city), juneFree = payments > 0 && jo.sum > 0 && jo.sum >= monthlySum;
     if (juneFree) payments -= 1;
@@ -1779,6 +1840,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     if (TRIAL) { trialPaint(); return; }   // תש-70: חודש ניסיון – trialPaint
     var info = getRecurInfo();
     var RLBL = window.TX ? TX.h("r.recur_lbl", "בנוסף, תשלום חודשי", "התשלום החודשי – הכותרת", "תשלום ואישור") : "בנוסף, תשלום חודשי";   // נועה 4.11: "בנוסף" בתוך המסגרת
+    recurRow(!info || info.payments > 0); onlyOnce(!!info && !info.payments);
+    if (info && !info.payments) return;
     if (!info){
       recurAmountDisplay.textContent = "";
       recurLabel.innerHTML = RLBL; recurLabel.removeAttribute("data-pdf");
@@ -1787,9 +1850,11 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     // 5.19.57: בלי "× 8" ליד הסכום - מספר התשלומים והתאריכים בשורה קטנה מתחת
     recurAmountDisplay.textContent = "₪" + info.monthlySum.toFixed(2);
     var sv = { "מספר": info.payments, "תאריך": info.recurStartDateHe };
-    var subH = window.TX ? (info.juneFree ? TX.h("r.recur_sub_may", "{מספר} תשלומים חודשיים, החל מ-{תאריך} ועד חודש מאי כולל (אין תשלום על יוני)", "התשלום החודשי – פירוט (כשאין תשלום על יוני)", "תשלום ואישור", sv)
+    var one = info.payments === 1;
+    var subH = window.TX ? (one ? (info.juneFree ? TX.h("r.recur_one_may", "תשלום חודשי אחד, ב-{תאריך} (אין תשלום על יוני)", "התשלום החודשי – פירוט (תשלום אחד, כשאין תשלום על יוני)", "תשלום ואישור", sv)
+      : TX.h("r.recur_one", "תשלום חודשי אחד, ב-{תאריך}", "התשלום החודשי – פירוט (תשלום אחד)", "תשלום ואישור", sv)) : info.juneFree ? TX.h("r.recur_sub_may", "{מספר} תשלומים חודשיים, החל מ-{תאריך} ועד חודש מאי כולל (אין תשלום על יוני)", "התשלום החודשי – פירוט (כשאין תשלום על יוני)", "תשלום ואישור", sv)
       : TX.h("r.recur_sub", "{מספר} תשלומים חודשיים, החל מ-{תאריך} ועד חודש יוני כולל", "התשלום החודשי – פירוט", "תשלום ואישור", sv)) : null;
-    var sub = info.payments + " תשלומים חודשיים, החל מ-" + info.recurStartDateHe + (info.juneFree ? " ועד חודש מאי כולל (אין תשלום על יוני)" : " ועד חודש יוני כולל");
+    var sub = one ? "תשלום חודשי אחד, ב-" + info.recurStartDateHe + (info.juneFree ? " (אין תשלום על יוני)" : "") : info.payments + " תשלומים חודשיים, החל מ-" + info.recurStartDateHe + (info.juneFree ? " ועד חודש מאי כולל (אין תשלום על יוני)" : " ועד חודש יוני כולל");
     recurLabel.innerHTML = RLBL;
     var sm = document.createElement("small"); sm.className = "recur-sub"; if (subH) sm.innerHTML = subH; else sm.textContent = sub; recurLabel.appendChild(sm); sub = sm.textContent.trim();
     recurLabel.setAttribute("data-pdf", "תשלום חודשי (" + sub + ")");
@@ -1912,6 +1977,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     updateTrackInfo();
     updateSubjectChoiceVisibility();
     updateLevelFieldsVisibility();
+    persPick();
   });
 
   document.getElementById("trackPick").addEventListener("change", function(e){ var r = e.target; if (!r || r.name !== "tksubj") return;
@@ -1920,6 +1986,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   subjectChoiceEl.addEventListener("change", function(){
     setInvalid("field-subject-choice", false);
     updateLevelFieldsVisibility();
+    persPick();
   });
 
   updateAmountDisplay();
@@ -1995,8 +2062,8 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   cityEl.addEventListener("change", grpUpdate); schoolEl.addEventListener("change", grpUpdate);
   // מנ-714 (בדיקה בלתי תלויה 21.12): בלי מחירים / חוקי חיוב מהשרת – לא מציגים ולא שולחים לפי ערכים ישנים שכתובים בקוד (472, קיזוז ברירת מחדל)
   var LOADQ = { p: false, r: false, bad: false };
-  function loadBad(){ LOADQ.bad = true; var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "טעינת המחירים והתנאים העדכניים לא הושלמה. נא לרענן את הדף ולנסות שנית."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
-  function loadOk(){ return false || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
+  function loadBad(){ LOADQ.bad = true; if (SIGN_CODE) { document.documentElement.classList.add("sg-noprice"); return; }   /* 5.27.40 (ב4): חתימה על קורס קיים – המחירים להצגה בלבד; לא נטענו – לא מוצגים, והחתימה פתוחה */ var b = document.getElementById("loadBad"); if (!b) { b = document.createElement("div"); b.id = "loadBad"; b.className = "top-error form-error"; b.setAttribute("role", "alert"); b.textContent = "טעינת המחירים והתנאים העדכניים לא הושלמה. נא לרענן את הדף ולנסות שנית."; var f = document.querySelector("form"); if (f) f.parentNode.insertBefore(b, f); } b.style.display = "block"; }
+  function loadOk(){ return !!SIGN_CODE || (LOADQ.p && LOADQ.r && !LOADQ.bad); }
   (window.TELEM_HOLD || function(p){ return p; })(callSupabase("reg_prices_public", null)).then(function(all){
     if (!all || typeof all !== "object") { loadBad(); return; }
     LOADQ.p = true;
@@ -2023,6 +2090,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // תלם 5.19.48 (קובץ 68): טופס ההרשמה בעיר סגור - הודעה במקום הטופס (בתצוגה מקדימה מהמערכת - הטופס מוצג)
   var REG_OPEN = null;
   function regClosedCheck(){
+    if (SIGN_CODE) return;   // 5.27.40 (ב4): חתימה של מי שכבר רשום/ה – גם כשההרשמה בעיר / במסלול סגורה (השרת לא חוסם)
     var c = cityEl.value, x = REG_OPEN && c && REG_OPEN[c], prev = /[?&]preview=1(&|$)/.test(location.search), closed = (!!(x && x.registerOpen === false) && !prev) || (prev && /[?&]closed=1(&|$)/.test(location.search));   // נועה 7.11: תצוגה של "ההרשמה סגורה" בנוסחי הטפסים
     // 5.19.56 (קובץ 72): מסלול סגור - לא מופיע לבחירה; קישור למסלול סגור / כל המסלולים סגורים = הטופס סגור
     var shut = (x && Array.isArray(x.registerClosedTracks) && !prev) ? x.registerClosedTracks : [], linkTrk = (location.search.match(/[?&]track=([^&]+)/) || [])[1];
@@ -2082,6 +2150,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // נועה 4.11: הקישור מכרטיס התלמיד (register.html?city=…&phone=1&c=CODE) – אותו טופס הרשמה, ממולא מהכרטיס; הקורס (בית ספר, מסלול, מקצוע) נעול;
   //   בשליחה – לא נוצרת הרשמה חדשה: הקורס הקיים מסומן "טופס חתום" (submit_sign_link), כמו בטופס החתימה הישן (sign.html)
   var SIGN_CODE = PHONE_REG ? ((location.search.match(/[?&]c=([0-9a-f]{32})(?:&|$)/) || [])[1] || "") : "";
+  var signLost = null;
   function signFill(d){
     function setv(id, v){ var el = document.getElementById(id); if (!el || v == null || v === "") return; el.value = String(v); if (el.tagName === "SELECT" && el.value !== String(v)) { var o = document.createElement("option"); o.value = o.textContent = String(v); el.appendChild(o); el.value = String(v); } el.dispatchEvent(new Event("change", { bubbles: true })); el.dispatchEvent(new Event("input", { bubbles: true })); }
     if (d.city && cityEl.value !== d.city) setv("f-city", d.city);
@@ -2148,6 +2217,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
     e.preventDefault();
     if (sentOk || sending) return;
     if (paySame()) { goToPayment(pendingPay.kind, pendingPay.id, pendingPay.secret); return; }   // בלי שינוי – רק התשלום
+    if (persWait()) { document.getElementById("persQ").scrollIntoView({ behavior: "smooth", block: "center" }); return; }   // 5.27.40 (ח1)
     if (!loadOk()) { loadBad(); var lb = document.getElementById("loadBad"); if (lb && lb.scrollIntoView) lb.scrollIntoView({ block: "center" }); if (window.TELEM_BAD) TELEM_BAD(submitBtn); return; }
 
     const studentFirst = document.getElementById("f-student-first").value.trim();
@@ -2277,11 +2347,17 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
 
     if (SIGN_CODE) {   // נועה 4.11: מהכרטיס – הקורס הקיים מסומן "טופס חתום" (בלי הרשמה חדשה)
       var vals = { student_first: studentFirst, student_last: studentLast, student_phone: studentPhoneEl.value.trim(), grade: grade, class_num: classNum, parent_first: parentFirst, parent_last: parentLast, parent_phone: phone, parent_email: email };
-      callSupabase("submit_sign_link", { code: SIGN_CODE, terms_accepted: true, values: vals, signature: signature, pdf: signedPdf, website: document.getElementById("f-website").value }).then(function(rs){
-        saveRegPdf(signedPdf, false);
+      var signOk = function(rs, pdf){
+        saveRegPdf(pdf, false);
         try { sessionStorage.setItem("reg_summary", JSON.stringify({ kind: "register", subject: (track === "double" ? "מתמטיקה ואנגלית" : subjectChoice) || "", city: city, school: school, name: studentFirst + " " + studentLast, track: (subjectEl.selectedOptions[0] ? subjectEl.selectedOptions[0].textContent.trim() : "").replace("מתמטיקה או אנגלית", (track !== "double" && subjectChoice) ? subjectChoice : "מתמטיקה או אנגלית") })); } catch (err) {}
         sentOk = true; location.href = new URL("thank-you.html?signed=1" + (rs && rs.registered === false ? "&unpaid=1" : ""), location.href).href;   /* נועה 5.11 (163): "אושרה" רק כשהקורס "רשום" */
-      }).catch(function(err){ var m = String(err && err.message || ""); topError.textContent = /already signed/.test(m) ? "הטופס כבר נחתם." : /expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "לא הצלחנו לשמור את הטופס. נסו שוב בעוד רגע."; topError.style.display = "block"; subFree(); });
+      };
+      // 5.27.40 (ב3): התשובה אבדה – בודקים את הקישור: נחתם → דף התודה, במקום "כבר נחתם" בתוך הטופס. הקובץ – רק אם השליחה הקודמת מכאן היא שנחתמה
+      var signFail = function(err){ var m = String(err && err.message || ""); topError.textContent = /already signed/.test(m) ? "הטופס כבר נחתם." : /expired/.test(m) ? "תוקף הקישור פג. לקבלת קישור חדש: 052-9067101" : "לא ניתן היה לשמור את הטופס. נא לנסות שוב בעוד מספר רגעים; אם התקלה חוזרת, נא לפנות אלינו בטלפון 052-9067101."; topError.style.display = "block"; subFree(); };
+      callSupabase("submit_sign_link", { code: SIGN_CODE, terms_accepted: true, values: vals, signature: signature, pdf: signedPdf, website: document.getElementById("f-website").value }).then(function(rs){ signOk(rs, signedPdf); }, function(err){
+        var again = /already signed/.test(String(err && err.message || "")); if (!again) signLost = signedPdf;
+        return fetch(CONFIG.supabase.url + "/rest/v1/rpc/sign_link_get", { method: "POST", headers: { "Content-Type": "application/json", "apikey": CONFIG.supabase.anonKey }, body: JSON.stringify({ p_code: SIGN_CODE }) }).then(function(r){ return r.json(); })
+          .then(function(d){ if (again || (d && d.ok === false && d.reason === "signed")) signOk({ registered: window.__SG_REG }, signLost); else signFail(err); }, function(){ if (again) signOk({ registered: window.__SG_REG }, signLost); else signFail(err); }); });
       return;
     }
     submitPayload("submit_registration_v2", "registration", payload).then(function(res){
@@ -2293,8 +2369,17 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
         sessionStorage.setItem("reg_form_url", location.href);
       } catch (err) {}
       if (PHONE_REG) { sentOk = true; location.href = new URL("thank-you.html?signed=1", location.href).href; return; }   // נועה 3.11: חתימה על התנאים – בלי הודעות תשלום
+      // 5.27.40 (ח1, ב6): הסכום שהשרת קבע שונה מהמוצג – אומרים לפני המעבר לתשלום, כמו במרתון
+      var srvAmt = Number(res.first_charge_amount) || 0, amtNote = srvAmt && amount != null && Math.abs(srvAmt - Number(amount)) > 0.004
+        ? "בהתאם לרישומים במערכת, הסכום לתשלום הוא " + AMT(srvAmt) + " (ולא " + AMT(amount) + " כפי שצוין בטופס). לבירורים: 052-9067101." : "";
+      if (amtNote) try { var smN = JSON.parse(sessionStorage.getItem("reg_summary") || "{}"); smN.amount_note = amtNote; sessionStorage.setItem("reg_summary", JSON.stringify(smN)); } catch (err) {}
       if (CONFIG.provider === "none" || isPhonePay()) { sentOk = true; location.href = new URL("thank-you.html?pending=1" + (isPhonePay() ? "&phone=1" : "") + (isPaidBefore() ? "&paid=1" : ""), location.href).href; return; }
-      payAmt = Number(res.first_charge_amount) || null; sending = false; goToPayment("registration", res.order_id, res.pay_secret);
+      if (amtNote) { pendingPay = { kind: "registration", id: String(res.order_id), secret: res.pay_secret }; prevPay = null; payAmt = srvAmt; amtDiff = String(res.order_id); updateAmountDisplay(); if (ONE_SEND) payLock(); subFree();
+        topError.style.display = "block"; topError.classList.add("amt-note"); topError.textContent = "";
+        var nt = document.createElement("div"), nb = document.createElement("button"); nt.textContent = "ההרשמה נקלטה בהצלחה. " + amtNote; nb.type = "button"; nb.textContent = "המשך לתשלום";
+        nb.style.cssText = "display:block;width:100%;min-height:46px;margin-top:12px;background:#5A1216;color:#fff;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;"; nb.onclick = function(){ submitBtn.click(); };
+        topError.appendChild(nt); topError.appendChild(nb); topError.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      payAmt = srvAmt || null; sending = false; goToPayment("registration", res.order_id, res.pay_secret);
     }).catch(function(err){
       console.error("submit_registration failed:", err);
       // נועה 10.11: שליחה חוזרת של קישור אישי שכבר נרשם (השרת מחזיר "server error") – לדף התודה, כמו "כבר קיימת הרשמה"
@@ -2422,7 +2507,10 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   // אם פתיחת עמוד התשלום נכשלה - ההרשמה כבר שמורה, ו"לנסות שוב" רק
   // פותח שוב את עמוד התשלום (לא שולח את הטופס פעם נוספת).
   // ----------------------------------------------------------------
-  var pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, ONE_SEND = !!REG_CODE;
+  var pendingPay = null, paySent = "", prevPay = null, prevSent = "", sentOk = false, sending = false, payAmt = null, prevAmt = null, amtDiff = "", ONE_SEND = !!REG_CODE;
+  // 5.27.40: ההזמנה נשמרה בסכום אחר מזה שבטופס – כל עוד הטופס לא השתנה, מוצג הסכום של השרת
+  function amtSrv(){ return !!(amtDiff && pendingPay && pendingPay.id === amtDiff && payAmt && paySame()); }
+  function srvAmtPaint(){ if (!amtSrv()) return; amountDisplay.textContent = AMT(payAmt); amountDisplay.classList.remove("ph"); amountBreakdown.textContent = ""; }
   // 1.1.2027 (מנ-869): ההזמנה נשמרה ודף התשלום לא נפתח – אם ההורה שינה משהו, שולחים את הטופס שוב (הסכום החדש), ולא פותחים את ההזמנה הישנה
   function paySnap(){ return JSON.stringify([].filter.call(document.querySelectorAll("form input, form select, form textarea"), function(x){ return x.type !== "hidden" && x.name !== "website" && x.id !== "f-website"; })
     .map(function(x){ return [x.id || x.name, /radio|checkbox/.test(x.type) ? x.checked + ":" + x.value : x.value]; })); }
@@ -2453,7 +2541,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
   function paySame(){ return !!pendingPay && (ONE_SEND || paySnap() === paySent); }
   var AMT = function(n){ n = Number(n); return "₪" + n.toLocaleString("he-IL", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   function payBtnTxt(){ return paySame() ? "מעבר חוזר לתשלום" : SUBMIT_TXT(); }
-  ["input", "change", "focusin", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !sending) { updateSubmitAvailability(); } }, 0); }); });
+  ["input", "change", "focusin", "pointerdown"].forEach(function(ev){ form.addEventListener(ev, function(){ setTimeout(function(){ if (pendingPay && !sending) { updateSubmitAvailability(); if (amtDiff) updateAmountDisplay(); } }, 0); }); });
   // שליחה חוזרת שלא הצליחה: ההזמנה הקודמת עדיין תקפה – חוזרים אליה
   function payKeep(){ if (!pendingPay && prevPay) { pendingPay = prevPay; paySent = prevSent; payAmt = prevAmt; } prevPay = null; }
   // חזרה ("אחורה"): הדפדפן מחזיר את הדף כמו שהיה. מדף התשלום – משחררים את הכפתור; אחרי שליחה שהסתיימה – אומרים שנשלח, בלי שליחה כפולה
@@ -2489,7 +2577,7 @@ function safePayUrl(u){ try { var x = new URL(u); return x.protocol === "https:"
       .catch(function(err){
         console.error("icredit-pay failed:", err);
         if (!paySame()) { prevPayBox(payErrTxt(err && err.message)); return; }
-        topError.classList.remove("amt-note"); topError.textContent = payErrTxt(err && err.message);
+        topError.classList.remove("amt-note"); topError.textContent = payErrTxt(err && err.message) + (amtSrv() ? " הסכום לתשלום: " + AMT(payAmt) + "." : "");
         topError.style.display = "block";
         topError.scrollIntoView({ behavior: "smooth", block: "center" });
         if (ONE_SEND) payLock();
